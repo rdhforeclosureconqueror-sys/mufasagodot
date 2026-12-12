@@ -72,9 +72,10 @@ jobs:
           rm -rf build/ci-web
           mkdir -p build/ci-web
           "$GODOT_BIN" --headless --path "$GITHUB_WORKSPACE" --export-release "Web" build/ci-web/index.html
-          for file in index.html index.js index.pck index.wasm; do
+          for file in index.html index.js index.pck index.wasm index.png; do
             test -s "build/ci-web/$file"
           done
+          cmp assets/rdh_gallery/loading.png build/ci-web/index.png
 
       - name: Record candidate provenance
         shell: bash
@@ -86,7 +87,7 @@ jobs:
             echo "preset=Web"
             echo "generated_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
             echo
-            sha256sum build/ci-web/index.html build/ci-web/index.js build/ci-web/index.pck build/ci-web/index.wasm
+            sha256sum build/ci-web/index.html build/ci-web/index.js build/ci-web/index.pck build/ci-web/index.wasm build/ci-web/index.png
           } | tee build/ci-web/BUILD_PROVENANCE.txt
           ls -lh build/ci-web
 
