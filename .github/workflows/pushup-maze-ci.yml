@@ -3,6 +3,8 @@ name: Push-Up Maze Practice Gate
 on:
   pull_request:
     paths:
+      - "gym_environment.gd"
+      - "tools/build_rdh_gallery.py"
       - "Main.tscn"
       - "main.gd"
       - "export_presets.cfg"
@@ -60,6 +62,14 @@ jobs:
           cp -R /tmp/godot-templates/templates/. "$TEMPLATE_DIR/"
           test -f "$TEMPLATE_DIR/web_release.zip"
 
+      - name: Generate compressed RDH artwork
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv /tmp/rdh-gallery-venv
+          /tmp/rdh-gallery-venv/bin/pip install Pillow==11.3.0
+          /tmp/rdh-gallery-venv/bin/python tools/build_rdh_gallery.py
+
       - name: Import project resources and class cache
         shell: bash
         run: |
@@ -70,6 +80,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          "$GODOT_BIN" --headless --path "$GITHUB_WORKSPACE" --check-only -s res://gym_environment.gd
           "$GODOT_BIN" --headless --path "$GITHUB_WORKSPACE" --check-only -s res://main.gd
           "$GODOT_BIN" --headless --path "$GITHUB_WORKSPACE" --check-only -s res://scripts/pocketpt/pocketpt_bootstrap.gd
           "$GODOT_BIN" --headless --path "$GITHUB_WORKSPACE" --check-only -s res://scripts/pocketpt/pocketpt_bridge_debug.gd
