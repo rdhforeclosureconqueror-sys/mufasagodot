@@ -14,6 +14,7 @@ func _ready() -> void:
 	_build_environment()
 	_load_rdh_gallery.call_deferred()
 	_build_rdh_rugby_portal()
+	_build_rdh_elevator()
 
 func _material(color: Color, metallic := 0.0, roughness := 0.7, emission := Color.BLACK, emission_energy := 1.0) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
@@ -504,3 +505,99 @@ func _rdh_ball_material() -> StandardMaterial3D:
 	if image.load_svg_from_string(svg) == OK:
 		material.albedo_texture = ImageTexture.create_from_image(image)
 	return material
+
+# E01-A/B: local destination selector; room allocation is not implemented here.
+const RDH_DESTINATIONS := [
+	{"id": "rugby_backs", "label": "01  Backs Training", "enabled": true},
+	{"id": "rugby_forwards", "label": "02  Forwards Training", "enabled": true},
+	{"id": "rugby_coaching", "label": "03  One-on-One Coaching", "enabled": true},
+	{"id": "restricted_04", "label": "04  Restricted", "enabled": false},
+	{"id": "restricted_05", "label": "05  Restricted", "enabled": false}
+]
+var _rdh_elevator_panel: CenterContainer
+var _rdh_elevator_inside := false
+var _rdh_elevator_departing := false
+
+func _build_rdh_elevator() -> void:
+	if not OS.has_feature("web"):
+		return
+	var cabin := Node3D.new()
+	cabin.name = "RDHElevator"
+	cabin.position = Vector3(-1.8, 0, 5.15)
+	add_child(cabin)
+	var metal := _material(Color(0.22, 0.25, 0.24), 0.65, 0.4)
+	var trim := _material(Color(0.72, 0.58, 0.30), 0.4, 0.4)
+	_box("Back", Vector3(3.0, 2.8, 0.15), Vector3(0, 1.4, 1.4), metal, cabin)
+	for x in [-1.5, 1.5]:
+		_box("Side", Vector3(0.15, 2.8, 2.8), Vector3(x, 1.4, 0), metal, cabin)
+		_box("DoorFrame", Vector3(0.18, 2.8, 0.18), Vector3(x, 1.4, -1.4), trim, cabin)
+	_box("Roof", Vector3(3.15, 0.15, 2.95), Vector3(0, 2.8, 0), metal, cabin)
+	_box("Threshold", Vector3(2.8, 0.04, 2.7), Vector3(0, 0.02, 0), trim, cabin)
+	_add_boundary_collision("ElevatorBackCollision", Vector3(3.0, 2.8, 0.15), cabin.position + Vector3(0, 1.4, 1.4))
+	for x in [-1.5, 1.5]:
+		_add_boundary_collision("ElevatorSideCollision", Vector3(0.15, 2.8, 2.8), cabin.position + Vector3(x, 1.4, 0))
+	var sign := Label3D.new()
+	sign.text = "ELEVATOR"
+	sign.font_size = 48
+	sign.pixel_size = 0.005
+	sign.position = Vector3(0, 3.05, -1.45)
+	sign.rotation_degrees.y = 180
+	cabin.add_child(sign)
+	var area := Area3D.new()
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(2.4, 2.0, 1.6)
+	collision.shape = shape
+	collision.position = Vector3(0, 1.0, 0.25)
+	area.add_child(collision)
+	cabin.add_child(area)
+	area.body_entered.connect(_rdh_elevator_enter)
+	area.body_exited.connect(_rdh_elevator_exit)
+	var layer := CanvasLayer.new()
+	layer.layer = 30
+	add_child(layer)
+	_rdh_elevator_panel = CenterContainer.new()
+	layer.add_child(_rdh_elevator_panel)
+	_rdh_elevator_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_rdh_elevator_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var panel := PanelContainer.new()
+	_rdh_elevator_panel.add_child(panel)
+	var stack := VBoxContainer.new()
+	panel.add_child(stack)
+	var heading := Label.new()
+	heading.text = "SELECT DESTINATION"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(heading)
+	for destination in RDH_DESTINATIONS:
+		var button := Button.new()
+		button.text = destination["label"]
+		button.custom_minimum_size = Vector2(230, 44)
+		button.disabled = not destination["enabled"]
+		button.pressed.connect(_rdh_elevator_select.bind(destination["id"]))
+		stack.add_child(button)
+	var cancel := Button.new()
+	cancel.text = "Cancel / leave elevator"
+	cancel.custom_minimum_size.y = 44
+	cancel.pressed.connect(_rdh_elevator_panel.hide)
+	stack.add_child(cancel)
+	_rdh_elevator_panel.hide()
+
+func _rdh_elevator_enter(body: Node3D) -> void:
+	if body is GymPlayerController and not _rdh_elevator_departing:
+		_rdh_elevator_inside = true
+		_rdh_elevator_panel.show()
+
+func _rdh_elevator_exit(body: Node3D) -> void:
+	if body is GymPlayerController:
+		_rdh_elevator_inside = false
+		_rdh_elevator_panel.hide()
+
+func _rdh_elevator_select(destination_id: String) -> void:
+	if not _rdh_elevator_inside or _rdh_elevator_departing:
+		return
+	for destination in RDH_DESTINATIONS:
+		if destination["id"] == destination_id and destination["enabled"]:
+			_rdh_elevator_departing = true
+			_rdh_elevator_panel.hide()
+			JavaScriptBridge.eval("window.parent.location.assign('/game/rugby-hq/index.html?entry=rdh-training&destination=" + destination_id + "')")
+			return
