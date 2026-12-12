@@ -99,10 +99,17 @@ func _build_environment() -> void:
 	var wall_material := _material(WALL, 0.0, 0.78)
 	_box("BrandWall", Vector3(18.0, 6.0, 0.25), Vector3(0, 2.9, -7.0), wall_material)
 	_box("RightWall", Vector3(0.25, 6.0, 14.0), Vector3(9.0, 2.9, 0), wall_material)
-	_box("EntryWall", Vector3(18.0, 6.0, 0.25), Vector3(0, 2.9, 7.0), _material(Color(0.60, 0.62, 0.65), 0.0, 0.75))
+	var entry_material := _material(Color(0.60, 0.62, 0.65), 0.0, 0.75)
+	if OS.has_feature("web"):
+		for section in [Vector3(-6.15, 5.7, 0), Vector3(4.35, 9.3, 0)]:
+			_box("EntryWallSide", Vector3(section.y, 6.0, 0.25), Vector3(section.x, 2.9, 7.0), entry_material)
+			_add_boundary_collision("EntryWallSideCollision", Vector3(section.y, 6.0, 0.25), Vector3(section.x, 2.9, 7.0))
+		_box("EntryLintel", Vector3(3.0, 3.1, 0.25), Vector3(-1.8, 4.35, 7.0), entry_material)
+	else:
+		_box("EntryWall", Vector3(18.0, 6.0, 0.25), Vector3(0, 2.9, 7.0), entry_material)
+		_add_boundary_collision("EntryWallCollision", Vector3(18.0, 6.0, 0.25), Vector3(0, 2.9, 7.0))
 	_add_boundary_collision("BrandWallCollision", Vector3(18.0, 6.0, 0.25), Vector3(0, 2.9, -7.0))
 	_add_boundary_collision("RightWallCollision", Vector3(0.25, 6.0, 14.0), Vector3(9.0, 2.9, 0))
-	_add_boundary_collision("EntryWallCollision", Vector3(18.0, 6.0, 0.25), Vector3(0, 2.9, 7.0))
 	_add_boundary_collision("MirrorWallCollision", Vector3(0.25, 6.0, 14.0), Vector3(-9.0, 2.9, 0))
 	_build_navigation_region()
 
@@ -422,7 +429,9 @@ func _load_rdh_gallery() -> void:
 	# Same perimeter coordinate on each wall; mirror remains unobstructed.
 	_rdh_wall(gallery, shader, texture, Vector3(0, 2.8, -6.86), 0, 17.72, 5.2, 0.0, 0.0)
 	_rdh_wall(gallery, shader, texture, Vector3(8.86, 2.8, 0), -90, 13.72, 5.2, 17.72, 0.0)
-	_rdh_wall(gallery, shader, texture, Vector3(0, 2.8, 6.86), 180, 17.72, 5.2, 31.44, 0.0)
+	_rdh_wall(gallery, shader, texture, Vector3(4.28, 2.8, 6.86), 180, 9.16, 5.2, 31.44, 0.0)
+	_rdh_wall(gallery, shader, texture, Vector3(-6.08, 2.8, 6.86), 180, 5.56, 5.2, 43.60, 0.0)
+	_rdh_wall(gallery, shader, texture, Vector3(-1.8, 4.1, 6.86), 180, 3.0, 2.6, 40.60, 0.0)
 	_rdh_wall(gallery, shader, texture, Vector3(-8.68, 5.28, 0), 90, 13.72, 0.65, 49.16, 0.0)
 	var gold := _material(Color(0.76, 0.57, 0.23), 0.55, 0.35)
 	for z in [-6.84, 6.84]:
@@ -525,34 +534,35 @@ func _build_rdh_elevator() -> void:
 		return
 	var cabin := Node3D.new()
 	cabin.name = "RDHElevator"
-	cabin.position = Vector3(-1.8, 0, 5.15)
+	cabin.position = Vector3(-1.8, 0, 7.45)
 	add_child(cabin)
 	var metal := _material(Color(0.22, 0.25, 0.24), 0.65, 0.4)
 	var trim := _material(Color(0.72, 0.58, 0.30), 0.4, 0.4)
-	_box("Back", Vector3(3.0, 2.8, 0.15), Vector3(0, 1.4, 1.4), metal, cabin)
+	_box("Back", Vector3(3.0, 2.8, 0.15), Vector3(0, 1.4, 0.55), metal, cabin)
 	for x in [-1.5, 1.5]:
-		_box("Side", Vector3(0.15, 2.8, 2.8), Vector3(x, 1.4, 0), metal, cabin)
-		_box("DoorFrame", Vector3(0.18, 2.8, 0.18), Vector3(x, 1.4, -1.4), trim, cabin)
-	_rdh_elevator_left = _box("LeftDoor", Vector3(1.4, 2.65, 0.12), Vector3(-2.1, 1.35, -1.42), metal, cabin)
-	_rdh_elevator_right = _box("RightDoor", Vector3(1.4, 2.65, 0.12), Vector3(2.1, 1.35, -1.42), metal, cabin)
-	_box("Roof", Vector3(3.15, 0.15, 2.95), Vector3(0, 2.8, 0), metal, cabin)
-	_box("Threshold", Vector3(2.8, 0.04, 2.7), Vector3(0, 0.02, 0), trim, cabin)
-	_add_boundary_collision("ElevatorBackCollision", Vector3(3.0, 2.8, 0.15), cabin.position + Vector3(0, 1.4, 1.4))
+		_box("Side", Vector3(0.15, 2.8, 1.2), Vector3(x, 1.4, 0), metal, cabin)
+		_box("DoorFrame", Vector3(0.18, 2.8, 0.18), Vector3(x, 1.4, -0.6), trim, cabin)
+	_rdh_elevator_left = _box("LeftDoor", Vector3(1.4, 2.65, 0.12), Vector3(-2.1, 1.35, -0.62), metal, cabin)
+	_rdh_elevator_right = _box("RightDoor", Vector3(1.4, 2.65, 0.12), Vector3(2.1, 1.35, -0.62), metal, cabin)
+	_box("Roof", Vector3(3.15, 0.15, 1.2), Vector3(0, 2.8, 0), metal, cabin)
+	_box("Threshold", Vector3(2.8, 0.04, 1.2), Vector3(0, 0.02, 0), trim, cabin)
+	_add_boundary_collision("ElevatorFloorCollision", Vector3(3.0, 0.24, 1.3), cabin.position + Vector3(0, -0.12, 0))
+	_add_boundary_collision("ElevatorBackCollision", Vector3(3.0, 2.8, 0.15), cabin.position + Vector3(0, 1.4, 0.55))
 	for x in [-1.5, 1.5]:
-		_add_boundary_collision("ElevatorSideCollision", Vector3(0.15, 2.8, 2.8), cabin.position + Vector3(x, 1.4, 0))
+		_add_boundary_collision("ElevatorSideCollision", Vector3(0.15, 2.8, 1.2), cabin.position + Vector3(x, 1.4, 0))
 	var sign := Label3D.new()
 	sign.text = "ELEVATOR"
 	sign.font_size = 48
 	sign.pixel_size = 0.005
-	sign.position = Vector3(0, 3.05, -1.45)
+	sign.position = Vector3(0, 3.05, -0.65)
 	sign.rotation_degrees.y = 180
 	cabin.add_child(sign)
 	var area := Area3D.new()
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(2.4, 2.0, 1.6)
+	shape.size = Vector3(2.4, 2.0, 0.8)
 	collision.shape = shape
-	collision.position = Vector3(0, 1.0, 0.25)
+	collision.position = Vector3(0, 1.0, 0.05)
 	area.add_child(collision)
 	cabin.add_child(area)
 	area.body_entered.connect(_rdh_elevator_enter)
