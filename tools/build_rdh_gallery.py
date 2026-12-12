@@ -19,7 +19,9 @@ for i, name in enumerate(NAMES):
         atlas.paste(tile, ((i % 3) * 512, (i // 3) * 384))
         if i == 0:
             ImageOps.fit(original, (1024, 576), Image.Resampling.LANCZOS).save(out / "ceiling.jpg", quality=85, optimize=True)
-            ImageOps.fit(original, (1024, 576), Image.Resampling.LANCZOS).save(out / "loading.png", optimize=True)
+            loading = ImageOps.contain(original, (1024, 1024), Image.Resampling.LANCZOS)
+            assert abs(loading.width * original.height - loading.height * original.width) <= max(original.size)
+            loading.save(out / "loading.png", optimize=True)
 atlas.save(out / "atlas.jpg", quality=85, optimize=True)
 size = sum(p.stat().st_size for p in out.glob("*.jpg"))
 assert 0 < size < 2_000_000, size
