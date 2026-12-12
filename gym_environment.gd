@@ -521,7 +521,27 @@ const RDH_DESTINATIONS := [
 	{"id": "rugby_forwards", "label": "02  Forwards Training", "enabled": true},
 	{"id": "rugby_coaching", "label": "03  One-on-One Coaching", "enabled": true},
 	{"id": "restricted_04", "label": "04  Restricted", "enabled": false},
-	{"id": "restricted_05", "label": "05  Restricted", "enabled": false}
+	{"id": "restricted_05", "label": "05  Restricted", "enabled": false},
+	{"id": "restricted_06", "label": "06  Restricted", "enabled": false},
+	{"id": "restricted_07", "label": "07  Restricted", "enabled": false},
+	{"id": "restricted_08", "label": "08  Restricted", "enabled": false},
+	{"id": "restricted_09", "label": "09  Restricted", "enabled": false},
+	{"id": "restricted_10", "label": "10  Restricted", "enabled": false},
+	{"id": "restricted_11", "label": "11  Restricted", "enabled": false},
+	{"id": "restricted_12", "label": "12  Restricted", "enabled": false},
+	{"id": "restricted_13", "label": "13  Restricted", "enabled": false},
+	{"id": "restricted_14", "label": "14  Restricted", "enabled": false},
+	{"id": "restricted_15", "label": "15  Restricted", "enabled": false},
+	{"id": "restricted_16", "label": "16  Restricted", "enabled": false},
+	{"id": "restricted_17", "label": "17  Restricted", "enabled": false},
+	{"id": "restricted_18", "label": "18  Restricted", "enabled": false},
+	{"id": "restricted_19", "label": "19  Restricted", "enabled": false},
+	{"id": "restricted_20", "label": "20  Restricted", "enabled": false},
+	{"id": "restricted_21", "label": "21  Restricted", "enabled": false},
+	{"id": "restricted_22", "label": "22  Restricted", "enabled": false},
+	{"id": "restricted_23", "label": "23  Restricted", "enabled": false},
+	{"id": "restricted_24", "label": "24  Restricted", "enabled": false},
+	{"id": "restricted_25", "label": "25  Restricted", "enabled": false}
 ]
 var _rdh_elevator_left: MeshInstance3D
 var _rdh_elevator_right: MeshInstance3D
@@ -575,26 +595,65 @@ func _build_rdh_elevator() -> void:
 	_rdh_elevator_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_rdh_elevator_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", _rdh_card_style(Color("#081b16"), Color("#c9ac68"), 18, 12))
 	_rdh_elevator_panel.add_child(panel)
 	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 7)
 	panel.add_child(stack)
 	var heading := Label.new()
-	heading.text = "SELECT DESTINATION"
+	heading.text = "MILELE FIT  /  DESTINATIONS"
+	heading.add_theme_color_override("font_color", Color("#e8ce91"))
+	heading.add_theme_font_size_override("font_size", 22)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(heading)
-	for destination in RDH_DESTINATIONS:
+	var status := Label.new()
+	status.text = "25 FLOORS  •  03 AVAILABLE"
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status.add_theme_color_override("font_color", Color("#8bd9ad"))
+	stack.add_child(status)
+	var grid := GridContainer.new()
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	stack.add_child(grid)
+	for i in range(RDH_DESTINATIONS.size()):
+		var destination: Dictionary = RDH_DESTINATIONS[i]
 		var button := Button.new()
-		button.text = destination["label"]
-		button.custom_minimum_size = Vector2(230, 44)
+		button.text = "%02d" % (i + 1)
+		button.tooltip_text = destination["label"]
+		button.custom_minimum_size = Vector2(62, 46)
+		button.add_theme_font_size_override("font_size", 22)
+		button.add_theme_stylebox_override("normal", _rdh_card_style(Color("#214b36"), Color("#c9ac68"), 9, 3))
+		button.add_theme_stylebox_override("hover", _rdh_card_style(Color("#376e50"), Color("#f0d391"), 9, 3))
+		button.add_theme_stylebox_override("disabled", _rdh_card_style(Color("#142720"), Color("#30463b"), 9, 3))
+		button.add_theme_color_override("font_color", Color("#f4dfab"))
+		button.add_theme_color_override("font_disabled_color", Color("#87998e"))
 		button.disabled = not destination["enabled"]
 		button.pressed.connect(_rdh_elevator_select.bind(destination["id"]))
-		stack.add_child(button)
+		grid.add_child(button)
+	var legend := Label.new()
+	legend.text = "01  Backs Training\n02  Forwards Training\n03  One-on-One Coaching\n04–25  Restricted"
+	legend.add_theme_font_size_override("font_size", 17)
+	legend.add_theme_color_override("font_color", Color("#e4e9df"))
+	stack.add_child(legend)
 	var cancel := Button.new()
 	cancel.text = "Cancel / leave elevator"
 	cancel.custom_minimum_size.y = 44
 	cancel.pressed.connect(_rdh_elevator_panel.hide)
 	stack.add_child(cancel)
 	_rdh_elevator_panel.hide()
+
+func _rdh_card_style(fill: Color, border: Color, radius: int, margin: int) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = border
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(radius)
+	style.content_margin_left = margin
+	style.content_margin_right = margin
+	style.content_margin_top = margin
+	style.content_margin_bottom = margin
+	return style
 
 func _rdh_elevator_enter(body: Node3D) -> void:
 	if body is GymPlayerController and not _rdh_elevator_departing:
