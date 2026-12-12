@@ -476,14 +476,6 @@ func _build_rdh_rugby_portal() -> void:
 	_cylinder("PortalPad", 0.92, 0.07, Vector3(0, 0.04, 0), emerald, gate)
 	_rdh_portal_ball = _sphere("RugbyBall", 0.42, Vector3(0, 1.35, 0), _rdh_ball_material(), gate)
 	_rdh_portal_ball.scale = Vector3(1.48, 0.90, 0.90)
-	var label := Label3D.new()
-	label.text = "ENTER RUGBY HQ"
-	label.position = Vector3(0, 2.15, 0)
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.font_size = 64
-	label.pixel_size = 0.005
-	label.outline_size = 10
-	gate.add_child(label)
 	var area := Area3D.new()
 	var collision := CollisionShape3D.new()
 	var shape := CylinderShape3D.new()
