@@ -13,6 +13,7 @@ var mirror_viewport: SubViewport
 func _ready() -> void:
 	_build_environment()
 	_load_rdh_gallery.call_deferred()
+	_build_rdh_rugby_portal()
 
 func _material(color: Color, metallic := 0.0, roughness := 0.7, emission := Color.BLACK, emission_energy := 1.0) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
@@ -457,3 +458,49 @@ func _rdh_wall(parent: Node3D, shader: Shader, texture: Texture2D, pos: Vector3,
 	panel.position = pos
 	panel.rotation_degrees.y = yaw
 	parent.add_child(panel)
+
+
+var _rdh_portal_ball: MeshInstance3D
+var _rdh_portal_pending := false
+
+func _build_rdh_rugby_portal() -> void:
+	if not OS.has_feature("web"):
+		return
+	var gate := Node3D.new()
+	gate.name = "RDHRugbyPortal"
+	add_child(gate)
+	gate.position = Vector3(-5.8, 0.0, 4.8)
+	var gold := _material(Color(0.85, 0.65, 0.22), 0.3, 0.4, Color(0.85, 0.65, 0.22), 1.2)
+	var emerald := _material(Color(0.02, 0.35, 0.22), 0.1, 0.4, Color(0.02, 0.35, 0.22), 1.5)
+	_cylinder("PortalRim", 1.05, 0.06, Vector3(0, 0.03, 0), gold, gate)
+	_cylinder("PortalPad", 0.92, 0.07, Vector3(0, 0.04, 0), emerald, gate)
+	_rdh_portal_ball = _sphere("RugbyBall", 0.42, Vector3(0, 1.35, 0), gold, gate)
+	_rdh_portal_ball.scale = Vector3(1.75, 0.85, 0.85)
+	var label := Label3D.new()
+	label.text = "ENTER RUGBY HQ"
+	label.position = Vector3(0, 2.15, 0)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.font_size = 64
+	label.pixel_size = 0.005
+	label.outline_size = 10
+	gate.add_child(label)
+	var area := Area3D.new()
+	var collision := CollisionShape3D.new()
+	var shape := CylinderShape3D.new()
+	shape.radius = 0.85
+	shape.height = 1.8
+	collision.shape = shape
+	collision.position.y = 0.9
+	area.add_child(collision)
+	gate.add_child(area)
+	area.body_entered.connect(_on_rdh_rugby_portal_entered)
+
+func _process(delta: float) -> void:
+	if is_instance_valid(_rdh_portal_ball):
+		_rdh_portal_ball.rotate_y(delta * 0.45)
+
+func _on_rdh_rugby_portal_entered(body: Node3D) -> void:
+	if _rdh_portal_pending or not body is GymPlayerController:
+		return
+	_rdh_portal_pending = true
+	JavaScriptBridge.eval("window.parent.location.assign('/game/rugby-hq/index.html')")
