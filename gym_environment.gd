@@ -99,10 +99,17 @@ func _build_environment() -> void:
 	var wall_material := _material(WALL, 0.0, 0.78)
 	_box("BrandWall", Vector3(18.0, 6.0, 0.25), Vector3(0, 2.9, -7.0), wall_material)
 	_box("RightWall", Vector3(0.25, 6.0, 14.0), Vector3(9.0, 2.9, 0), wall_material)
-	_box("EntryWall", Vector3(18.0, 6.0, 0.25), Vector3(0, 2.9, 7.0), _material(Color(0.60, 0.62, 0.65), 0.0, 0.75))
+	var entry_material := _material(Color(0.60, 0.62, 0.65), 0.0, 0.75)
+	if OS.has_feature("web"):
+		for section in [Vector3(-6.15, 5.7, 0), Vector3(4.35, 9.3, 0)]:
+			_box("EntryWallSide", Vector3(section.y, 6.0, 0.25), Vector3(section.x, 2.9, 7.0), entry_material)
+			_add_boundary_collision("EntryWallSideCollision", Vector3(section.y, 6.0, 0.25), Vector3(section.x, 2.9, 7.0))
+		_box("EntryLintel", Vector3(3.0, 3.1, 0.25), Vector3(-1.8, 4.35, 7.0), entry_material)
+	else:
+		_box("EntryWall", Vector3(18.0, 6.0, 0.25), Vector3(0, 2.9, 7.0), entry_material)
+		_add_boundary_collision("EntryWallCollision", Vector3(18.0, 6.0, 0.25), Vector3(0, 2.9, 7.0))
 	_add_boundary_collision("BrandWallCollision", Vector3(18.0, 6.0, 0.25), Vector3(0, 2.9, -7.0))
 	_add_boundary_collision("RightWallCollision", Vector3(0.25, 6.0, 14.0), Vector3(9.0, 2.9, 0))
-	_add_boundary_collision("EntryWallCollision", Vector3(18.0, 6.0, 0.25), Vector3(0, 2.9, 7.0))
 	_add_boundary_collision("MirrorWallCollision", Vector3(0.25, 6.0, 14.0), Vector3(-9.0, 2.9, 0))
 	_build_navigation_region()
 
@@ -422,7 +429,9 @@ func _load_rdh_gallery() -> void:
 	# Same perimeter coordinate on each wall; mirror remains unobstructed.
 	_rdh_wall(gallery, shader, texture, Vector3(0, 2.8, -6.86), 0, 17.72, 5.2, 0.0, 0.0)
 	_rdh_wall(gallery, shader, texture, Vector3(8.86, 2.8, 0), -90, 13.72, 5.2, 17.72, 0.0)
-	_rdh_wall(gallery, shader, texture, Vector3(0, 2.8, 6.86), 180, 17.72, 5.2, 31.44, 0.0)
+	_rdh_wall(gallery, shader, texture, Vector3(4.28, 2.8, 6.86), 180, 9.16, 5.2, 31.44, 0.0)
+	_rdh_wall(gallery, shader, texture, Vector3(-6.08, 2.8, 6.86), 180, 5.56, 5.2, 43.60, 0.0)
+	_rdh_wall(gallery, shader, texture, Vector3(-1.8, 4.1, 6.86), 180, 3.0, 2.6, 40.60, 0.0)
 	_rdh_wall(gallery, shader, texture, Vector3(-8.68, 5.28, 0), 90, 13.72, 0.65, 49.16, 0.0)
 	var gold := _material(Color(0.76, 0.57, 0.23), 0.55, 0.35)
 	for z in [-6.84, 6.84]:
@@ -512,7 +521,27 @@ const RDH_DESTINATIONS := [
 	{"id": "rugby_forwards", "label": "02  Forwards Training", "enabled": true},
 	{"id": "rugby_coaching", "label": "03  One-on-One Coaching", "enabled": true},
 	{"id": "restricted_04", "label": "04  Restricted", "enabled": false},
-	{"id": "restricted_05", "label": "05  Restricted", "enabled": false}
+	{"id": "restricted_05", "label": "05  Restricted", "enabled": false},
+	{"id": "restricted_06", "label": "06  Restricted", "enabled": false},
+	{"id": "restricted_07", "label": "07  Restricted", "enabled": false},
+	{"id": "restricted_08", "label": "08  Restricted", "enabled": false},
+	{"id": "restricted_09", "label": "09  Restricted", "enabled": false},
+	{"id": "restricted_10", "label": "10  Restricted", "enabled": false},
+	{"id": "restricted_11", "label": "11  Restricted", "enabled": false},
+	{"id": "restricted_12", "label": "12  Restricted", "enabled": false},
+	{"id": "restricted_13", "label": "13  Restricted", "enabled": false},
+	{"id": "restricted_14", "label": "14  Restricted", "enabled": false},
+	{"id": "restricted_15", "label": "15  Restricted", "enabled": false},
+	{"id": "restricted_16", "label": "16  Restricted", "enabled": false},
+	{"id": "restricted_17", "label": "17  Restricted", "enabled": false},
+	{"id": "restricted_18", "label": "18  Restricted", "enabled": false},
+	{"id": "restricted_19", "label": "19  Restricted", "enabled": false},
+	{"id": "restricted_20", "label": "20  Restricted", "enabled": false},
+	{"id": "restricted_21", "label": "21  Restricted", "enabled": false},
+	{"id": "restricted_22", "label": "22  Restricted", "enabled": false},
+	{"id": "restricted_23", "label": "23  Restricted", "enabled": false},
+	{"id": "restricted_24", "label": "24  Restricted", "enabled": false},
+	{"id": "restricted_25", "label": "25  Restricted", "enabled": false}
 ]
 var _rdh_elevator_left: MeshInstance3D
 var _rdh_elevator_right: MeshInstance3D
@@ -525,34 +554,35 @@ func _build_rdh_elevator() -> void:
 		return
 	var cabin := Node3D.new()
 	cabin.name = "RDHElevator"
-	cabin.position = Vector3(-1.8, 0, 5.15)
+	cabin.position = Vector3(-1.8, 0, 7.45)
 	add_child(cabin)
 	var metal := _material(Color(0.22, 0.25, 0.24), 0.65, 0.4)
 	var trim := _material(Color(0.72, 0.58, 0.30), 0.4, 0.4)
-	_box("Back", Vector3(3.0, 2.8, 0.15), Vector3(0, 1.4, 1.4), metal, cabin)
+	_box("Back", Vector3(3.0, 2.8, 0.15), Vector3(0, 1.4, 0.55), metal, cabin)
 	for x in [-1.5, 1.5]:
-		_box("Side", Vector3(0.15, 2.8, 2.8), Vector3(x, 1.4, 0), metal, cabin)
-		_box("DoorFrame", Vector3(0.18, 2.8, 0.18), Vector3(x, 1.4, -1.4), trim, cabin)
-	_rdh_elevator_left = _box("LeftDoor", Vector3(1.4, 2.65, 0.12), Vector3(-2.1, 1.35, -1.42), metal, cabin)
-	_rdh_elevator_right = _box("RightDoor", Vector3(1.4, 2.65, 0.12), Vector3(2.1, 1.35, -1.42), metal, cabin)
-	_box("Roof", Vector3(3.15, 0.15, 2.95), Vector3(0, 2.8, 0), metal, cabin)
-	_box("Threshold", Vector3(2.8, 0.04, 2.7), Vector3(0, 0.02, 0), trim, cabin)
-	_add_boundary_collision("ElevatorBackCollision", Vector3(3.0, 2.8, 0.15), cabin.position + Vector3(0, 1.4, 1.4))
+		_box("Side", Vector3(0.15, 2.8, 1.2), Vector3(x, 1.4, 0), metal, cabin)
+		_box("DoorFrame", Vector3(0.18, 2.8, 0.18), Vector3(x, 1.4, -0.6), trim, cabin)
+	_rdh_elevator_left = _box("LeftDoor", Vector3(1.4, 2.65, 0.12), Vector3(-2.1, 1.35, -0.62), metal, cabin)
+	_rdh_elevator_right = _box("RightDoor", Vector3(1.4, 2.65, 0.12), Vector3(2.1, 1.35, -0.62), metal, cabin)
+	_box("Roof", Vector3(3.15, 0.15, 1.2), Vector3(0, 2.8, 0), metal, cabin)
+	_box("Threshold", Vector3(2.8, 0.04, 1.2), Vector3(0, 0.02, 0), trim, cabin)
+	_add_boundary_collision("ElevatorFloorCollision", Vector3(3.0, 0.24, 1.3), cabin.position + Vector3(0, -0.12, 0))
+	_add_boundary_collision("ElevatorBackCollision", Vector3(3.0, 2.8, 0.15), cabin.position + Vector3(0, 1.4, 0.55))
 	for x in [-1.5, 1.5]:
-		_add_boundary_collision("ElevatorSideCollision", Vector3(0.15, 2.8, 2.8), cabin.position + Vector3(x, 1.4, 0))
+		_add_boundary_collision("ElevatorSideCollision", Vector3(0.15, 2.8, 1.2), cabin.position + Vector3(x, 1.4, 0))
 	var sign := Label3D.new()
 	sign.text = "ELEVATOR"
 	sign.font_size = 48
 	sign.pixel_size = 0.005
-	sign.position = Vector3(0, 3.05, -1.45)
+	sign.position = Vector3(0, 3.05, -0.65)
 	sign.rotation_degrees.y = 180
 	cabin.add_child(sign)
 	var area := Area3D.new()
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(2.4, 2.0, 1.6)
+	shape.size = Vector3(2.4, 2.0, 0.8)
 	collision.shape = shape
-	collision.position = Vector3(0, 1.0, 0.25)
+	collision.position = Vector3(0, 1.0, 0.05)
 	area.add_child(collision)
 	cabin.add_child(area)
 	area.body_entered.connect(_rdh_elevator_enter)
@@ -565,26 +595,65 @@ func _build_rdh_elevator() -> void:
 	_rdh_elevator_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_rdh_elevator_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", _rdh_card_style(Color("#081b16"), Color("#c9ac68"), 18, 12))
 	_rdh_elevator_panel.add_child(panel)
 	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 7)
 	panel.add_child(stack)
 	var heading := Label.new()
-	heading.text = "SELECT DESTINATION"
+	heading.text = "MILELE FIT  /  DESTINATIONS"
+	heading.add_theme_color_override("font_color", Color("#e8ce91"))
+	heading.add_theme_font_size_override("font_size", 22)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(heading)
-	for destination in RDH_DESTINATIONS:
+	var status := Label.new()
+	status.text = "25 FLOORS  •  03 AVAILABLE"
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status.add_theme_color_override("font_color", Color("#8bd9ad"))
+	stack.add_child(status)
+	var grid := GridContainer.new()
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	stack.add_child(grid)
+	for i in range(RDH_DESTINATIONS.size()):
+		var destination: Dictionary = RDH_DESTINATIONS[i]
 		var button := Button.new()
-		button.text = destination["label"]
-		button.custom_minimum_size = Vector2(230, 44)
+		button.text = "%02d" % (i + 1)
+		button.tooltip_text = destination["label"]
+		button.custom_minimum_size = Vector2(62, 46)
+		button.add_theme_font_size_override("font_size", 22)
+		button.add_theme_stylebox_override("normal", _rdh_card_style(Color("#214b36"), Color("#c9ac68"), 9, 3))
+		button.add_theme_stylebox_override("hover", _rdh_card_style(Color("#376e50"), Color("#f0d391"), 9, 3))
+		button.add_theme_stylebox_override("disabled", _rdh_card_style(Color("#142720"), Color("#30463b"), 9, 3))
+		button.add_theme_color_override("font_color", Color("#f4dfab"))
+		button.add_theme_color_override("font_disabled_color", Color("#87998e"))
 		button.disabled = not destination["enabled"]
 		button.pressed.connect(_rdh_elevator_select.bind(destination["id"]))
-		stack.add_child(button)
+		grid.add_child(button)
+	var legend := Label.new()
+	legend.text = "01  Backs Training\n02  Forwards Training\n03  One-on-One Coaching\n04–25  Restricted"
+	legend.add_theme_font_size_override("font_size", 17)
+	legend.add_theme_color_override("font_color", Color("#e4e9df"))
+	stack.add_child(legend)
 	var cancel := Button.new()
 	cancel.text = "Cancel / leave elevator"
 	cancel.custom_minimum_size.y = 44
 	cancel.pressed.connect(_rdh_elevator_panel.hide)
 	stack.add_child(cancel)
 	_rdh_elevator_panel.hide()
+
+func _rdh_card_style(fill: Color, border: Color, radius: int, margin: int) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = border
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(radius)
+	style.content_margin_left = margin
+	style.content_margin_right = margin
+	style.content_margin_top = margin
+	style.content_margin_bottom = margin
+	return style
 
 func _rdh_elevator_enter(body: Node3D) -> void:
 	if body is GymPlayerController and not _rdh_elevator_departing:
