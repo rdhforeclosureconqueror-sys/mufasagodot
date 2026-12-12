@@ -514,6 +514,8 @@ const RDH_DESTINATIONS := [
 	{"id": "restricted_04", "label": "04  Restricted", "enabled": false},
 	{"id": "restricted_05", "label": "05  Restricted", "enabled": false}
 ]
+var _rdh_elevator_left: MeshInstance3D
+var _rdh_elevator_right: MeshInstance3D
 var _rdh_elevator_panel: CenterContainer
 var _rdh_elevator_inside := false
 var _rdh_elevator_departing := false
@@ -531,6 +533,8 @@ func _build_rdh_elevator() -> void:
 	for x in [-1.5, 1.5]:
 		_box("Side", Vector3(0.15, 2.8, 2.8), Vector3(x, 1.4, 0), metal, cabin)
 		_box("DoorFrame", Vector3(0.18, 2.8, 0.18), Vector3(x, 1.4, -1.4), trim, cabin)
+	_rdh_elevator_left = _box("LeftDoor", Vector3(1.4, 2.65, 0.12), Vector3(-2.1, 1.35, -1.42), metal, cabin)
+	_rdh_elevator_right = _box("RightDoor", Vector3(1.4, 2.65, 0.12), Vector3(2.1, 1.35, -1.42), metal, cabin)
 	_box("Roof", Vector3(3.15, 0.15, 2.95), Vector3(0, 2.8, 0), metal, cabin)
 	_box("Threshold", Vector3(2.8, 0.04, 2.7), Vector3(0, 0.02, 0), trim, cabin)
 	_add_boundary_collision("ElevatorBackCollision", Vector3(3.0, 2.8, 0.15), cabin.position + Vector3(0, 1.4, 1.4))
@@ -599,5 +603,14 @@ func _rdh_elevator_select(destination_id: String) -> void:
 		if destination["id"] == destination_id and destination["enabled"]:
 			_rdh_elevator_departing = true
 			_rdh_elevator_panel.hide()
+			var doors := create_tween().set_parallel(true)
+			doors.tween_property(_rdh_elevator_left, "position:x", -0.7, 0.45)
+			doors.tween_property(_rdh_elevator_right, "position:x", 0.7, 0.45)
+			await doors.finished
+			if not _rdh_elevator_inside:
+				_rdh_elevator_left.position.x = -2.1
+				_rdh_elevator_right.position.x = 2.1
+				_rdh_elevator_departing = false
+				return
 			JavaScriptBridge.eval("window.parent.location.assign('/game/rugby-hq/index.html?entry=rdh-training&destination=" + destination_id + "')")
 			return
