@@ -403,11 +403,13 @@ uniform float wall_length;
 uniform float image_width = 8.0;
 uniform float image_count = 9.0;
 uniform float scroll_speed = 0.35;
+uniform float vertical_scale = 1.0;
+uniform float vertical_offset = 0.0;
 void fragment() {
 	float position = (wall_start + UV.x * wall_length - TIME * scroll_speed) / image_width;
 	float tile = mod(floor(position), image_count);
 	vec2 cell = vec2(mod(tile, 3.0), floor(tile / 3.0));
-	vec2 local_uv = clamp(vec2(fract(position), UV.y), vec2(0.002, 0.004), vec2(0.998, 0.996));
+	vec2 local_uv = clamp(vec2(fract(position), vertical_offset + UV.y * vertical_scale), vec2(0.002, 0.004), vec2(0.998, 0.996));
 	ALBEDO = texture(gallery, (cell + local_uv) / 3.0).rgb;
 }
 """
@@ -436,19 +438,26 @@ func _load_rdh_gallery() -> void:
 		var picture := Image.new()
 		if picture.load_png_from_buffer(response[3]) != OK or picture.is_empty():
 			return
-		# Center-crop to 16:9 before resizing, never stretch the source.
+		# Center-crop to the wall tile aspect; atlas storage is resampled.
 		var w := picture.get_width()
 		var h := picture.get_height()
-		var crop_w := mini(w, int(float(h) * 16.0 / 9.0))
-		var crop_h := mini(h, int(float(w) * 9.0 / 16.0))
+		var crop_w := mini(w, int(float(h) * (62.88 / 9.0 / 5.2)))
+		var crop_h := mini(h, int(float(w) / (62.88 / 9.0 / 5.2)))
 		if crop_w < 1 or crop_h < 1:
 			return
-		picture = picture.get_region(Rect2i((w - crop_w) / 2, (h - crop_h) / 2, crop_w, crop_h))
+		picture = picture.get_region(Rect2i(int((w - crop_w) / 2.0), int((h - crop_h) / 2.0), crop_w, crop_h))
 		picture.resize(512, 288, Image.INTERPOLATE_LANCZOS)
 		picture.convert(Image.FORMAT_RGB8)
-		atlas.blit_rect(picture, Rect2i(0, 0, 512, 288), Vector2i((i % 3) * 512, (i / 3) * 288))
+		atlas.blit_rect(picture, Rect2i(0, 0, 512, 288), Vector2i((i % 3) * 512, int(i / 3.0) * 288))
 		if i == 0:
-			ceiling_texture = ImageTexture.create_from_image(picture)
+			var overhead := Image.new()
+			if overhead.load_png_from_buffer(response[3]) != OK:
+				return
+			var cw := mini(w, int(float(h) * 16.0 / 9.0))
+			var ch := mini(h, int(float(w) * 9.0 / 16.0))
+			overhead = overhead.get_region(Rect2i(int((w - cw) / 2.0), int((h - ch) / 2.0), cw, ch))
+			overhead.resize(1024, 576, Image.INTERPOLATE_LANCZOS)
+			ceiling_texture = ImageTexture.create_from_image(overhead)
 	var texture := ImageTexture.create_from_image(atlas)
 	var shader := Shader.new()
 	shader.code = RDH_SHADER
@@ -484,6 +493,7 @@ func _rdh_wall(parent: Node3D, shader: Shader, texture: Texture2D, pos: Vector3,
 	material.set_shader_parameter("gallery", texture)
 	material.set_shader_parameter("wall_start", offset)
 	material.set_shader_parameter("wall_length", width)
+	material.set_shader_parameter("vertical_scale", height / 5.2)
 	# Nine images per full perimeter, so the final corner loops seamlessly.
 	material.set_shader_parameter("image_width", 62.88 / 9.0)
 	var mesh := QuadMesh.new()
