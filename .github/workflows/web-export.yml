@@ -75,7 +75,14 @@ jobs:
           for file in index.html index.js index.pck index.wasm index.png; do
             test -s "build/ci-web/$file"
           done
-          cmp assets/rdh_gallery/loading.png build/ci-web/index.png
+          /tmp/rdh-gallery-venv/bin/python - <<'PY'
+          from PIL import Image, ImageChops
+          source = Image.open("assets/rdh_gallery/loading.png").convert("RGBA")
+          exported = Image.open("build/ci-web/index.png").convert("RGBA")
+          assert source.size == exported.size, (source.size, exported.size)
+          assert ImageChops.difference(source, exported).getbbox(alpha_only=False) is None, "Exported splash pixels differ"
+          print("Branded splash pixel verification passed")
+          PY
 
       - name: Record candidate provenance
         shell: bash
