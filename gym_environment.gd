@@ -12,6 +12,7 @@ var mirror_viewport: SubViewport
 
 func _ready() -> void:
 	_build_environment()
+	_load_rdh_gallery.call_deferred()
 
 func _material(color: Color, metallic := 0.0, roughness := 0.7, emission := Color.BLACK, emission_energy := 1.0) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
@@ -379,3 +380,117 @@ func set_movement_status(status: String, detail := "") -> void:
 		status_label.text = "STATUS: " + status
 	if phase_label:
 		phase_label.text = detail
+
+# RDH Living Gallery: visual-only, no collision or gameplay changes.
+# Use existing same-origin Rugby HQ assets; leave original room intact on failure.
+const RDH_ART := [
+	"157E7194-1612-46DD-AFED-06C9396FD18B.png",
+	"31C75BC0-07AF-47F5-95E1-7EB70E4EAB5E.png",
+	"3C713031-6070-4860-AD08-209895D1FD15.png",
+	"66F547FD-93D8-45F5-B3CD-B17DAB57563C.png",
+	"7D6D2BB2-8267-4EF5-9298-DA07CE7B18DD.png",
+	"9C28BFE6-A022-46DC-ADEB-9DD37816412B.png",
+	"AC1917EE-D628-44D2-9024-723DED961C0F.png",
+	"BD999851-BB19-498C-A843-2FDDB2692EB3.png",
+	"F8B5B19D-FF9B-43C4-A778-AD3784A6441F.png"
+]
+const RDH_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform sampler2D gallery : source_color, filter_linear;
+uniform float wall_start;
+uniform float wall_length;
+uniform float image_width = 8.0;
+uniform float image_count = 9.0;
+uniform float scroll_speed = 0.35;
+void fragment() {
+	float position = (wall_start + UV.x * wall_length - TIME * scroll_speed) / image_width;
+	float tile = mod(floor(position), image_count);
+	vec2 cell = vec2(mod(tile, 3.0), floor(tile / 3.0));
+	vec2 local_uv = clamp(vec2(fract(position), UV.y), vec2(0.002, 0.004), vec2(0.998, 0.996));
+	ALBEDO = texture(gallery, (cell + local_uv) / 3.0).rgb;
+}
+"""
+
+func _load_rdh_gallery() -> void:
+	if not OS.has_feature("web"):
+		return
+	var origin = JavaScriptBridge.eval("window.location.origin")
+	if not origin is String or not origin.begins_with("https://"):
+		return
+	var atlas := Image.create(1536, 864, false, Image.FORMAT_RGB8)
+	var ceiling_texture: ImageTexture
+	for i in range(RDH_ART.size()):
+		var request := HTTPRequest.new()
+		request.timeout = 20.0
+		request.body_size_limit = 5000000
+		add_child(request)
+		var err := request.request(origin + "/assets/rugby/backgrounds/" + RDH_ART[i])
+		if err != OK:
+			request.queue_free()
+			return
+		var response: Array = await request.request_completed
+		request.queue_free()
+		if response[0] != HTTPRequest.RESULT_SUCCESS or response[1] != 200:
+			return
+		var picture := Image.new()
+		if picture.load_png_from_buffer(response[3]) != OK or picture.is_empty():
+			return
+		# Center-crop to 16:9 before resizing, never stretch the source.
+		var w := picture.get_width()
+		var h := picture.get_height()
+		var crop_w := mini(w, int(float(h) * 16.0 / 9.0))
+		var crop_h := mini(h, int(float(w) * 9.0 / 16.0))
+		if crop_w < 1 or crop_h < 1:
+			return
+		picture = picture.get_region(Rect2i((w - crop_w) / 2, (h - crop_h) / 2, crop_w, crop_h))
+		picture.resize(512, 288, Image.INTERPOLATE_LANCZOS)
+		picture.convert(Image.FORMAT_RGB8)
+		atlas.blit_rect(picture, Rect2i(0, 0, 512, 288), Vector2i((i % 3) * 512, (i / 3) * 288))
+		if i == 0:
+			ceiling_texture = ImageTexture.create_from_image(picture)
+	var texture := ImageTexture.create_from_image(atlas)
+	var shader := Shader.new()
+	shader.code = RDH_SHADER
+	var gallery := Node3D.new()
+	gallery.name = "RDHLivingGallery"
+	add_child(gallery)
+	# Same perimeter coordinate on each wall; mirror remains unobstructed.
+	_rdh_wall(gallery, shader, texture, Vector3(0, 2.8, -6.86), 0, 17.72, 5.2, 0.0, 0.0)
+	_rdh_wall(gallery, shader, texture, Vector3(8.86, 2.8, 0), -90, 13.72, 5.2, 17.72, 0.0)
+	_rdh_wall(gallery, shader, texture, Vector3(0, 2.8, 6.86), 180, 17.72, 5.2, 31.44, 0.0)
+	_rdh_wall(gallery, shader, texture, Vector3(-8.68, 5.28, 0), 90, 13.72, 0.65, 49.16, 0.0)
+	var gold := _material(Color(0.76, 0.57, 0.23), 0.55, 0.35)
+	for z in [-6.84, 6.84]:
+		_box("RDHGoldTrim", Vector3(17.72, 0.12, 0.06), Vector3(0, 5.62, z), gold, gallery)
+	for x in [-8.84, 8.84]:
+		_box("RDHGoldTrim", Vector3(0.06, 0.12, 13.72), Vector3(x, 5.62, 0), gold, gallery)
+	var ceiling_mat := StandardMaterial3D.new()
+	ceiling_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ceiling_mat.albedo_texture = ceiling_texture
+	var ceiling := MeshInstance3D.new()
+	ceiling.name = "RDHCeilingArtwork"
+	var quad := QuadMesh.new()
+	quad.size = Vector2(16.0, 9.0)
+	quad.material = ceiling_mat
+	ceiling.mesh = quad
+	ceiling.position = Vector3(0, 5.76, 0)
+	ceiling.rotation_degrees.x = 90
+	gallery.add_child(ceiling)
+
+func _rdh_wall(parent: Node3D, shader: Shader, texture: Texture2D, pos: Vector3, yaw: float, width: float, height: float, offset: float, _reserved: float) -> void:
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	material.set_shader_parameter("gallery", texture)
+	material.set_shader_parameter("wall_start", offset)
+	material.set_shader_parameter("wall_length", width)
+	# Nine images per full perimeter, so the final corner loops seamlessly.
+	material.set_shader_parameter("image_width", 62.88 / 9.0)
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2(width, height)
+	mesh.material = material
+	var panel := MeshInstance3D.new()
+	panel.mesh = mesh
+	panel.position = pos
+	panel.rotation_degrees.y = yaw
+	parent.add_child(panel)
