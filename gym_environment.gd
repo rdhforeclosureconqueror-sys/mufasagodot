@@ -474,8 +474,8 @@ func _build_rdh_rugby_portal() -> void:
 	var emerald := _material(Color(0.02, 0.35, 0.22), 0.1, 0.4, Color(0.02, 0.35, 0.22), 1.5)
 	_cylinder("PortalRim", 1.05, 0.06, Vector3(0, 0.03, 0), gold, gate)
 	_cylinder("PortalPad", 0.92, 0.07, Vector3(0, 0.04, 0), emerald, gate)
-	_rdh_portal_ball = _sphere("RugbyBall", 0.42, Vector3(0, 1.35, 0), gold, gate)
-	_rdh_portal_ball.scale = Vector3(1.75, 0.85, 0.85)
+	_rdh_portal_ball = _sphere("RugbyBall", 0.42, Vector3(0, 1.35, 0), _rdh_ball_material(), gate)
+	_rdh_portal_ball.scale = Vector3(1.48, 0.90, 0.90)
 	var label := Label3D.new()
 	label.text = "ENTER RUGBY HQ"
 	label.position = Vector3(0, 2.15, 0)
@@ -504,3 +504,11 @@ func _on_rdh_rugby_portal_entered(body: Node3D) -> void:
 		return
 	_rdh_portal_pending = true
 	JavaScriptBridge.eval("window.parent.location.assign('/game/rugby-hq/index.html')")
+
+func _rdh_ball_material() -> StandardMaterial3D:
+	var image := Image.new()
+	var svg := """<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="512" viewBox="0 0 1024 512"><rect width="1024" height="512" fill="#f4f1e8"/><path d="M0 0H1024V64Q768 132 512 64T0 64Z M0 512H1024V448Q768 380 512 448T0 448Z" fill="#101418"/><path d="M0 74Q256 142 512 74T1024 74 M0 438Q256 370 512 438T1024 438" fill="none" stroke="#c91b25" stroke-width="24"/><path d="M0 103Q256 171 512 103T1024 103 M0 409Q256 341 512 409T1024 409" fill="none" stroke="#087044" stroke-width="12"/><g id="brand"><path d="M256 126l-36 14-19 28 13 31 42 22 42-22 13-31-19-28z" fill="#cba34d" stroke="#151515" stroke-width="5"/><path d="M225 165l18-13 13 9 13-9 18 13-9 25-22 15-22-15z" fill="#151515"/><text x="256" y="275" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="55" fill="#111">MILELE FIT</text><path d="M65 292H447L420 352H92Z" fill="#111" stroke="#c91b25" stroke-width="5"/><text x="256" y="336" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="47" fill="#e4b94f">RUGBY HQ</text></g><g transform="translate(512 0)"><path d="M256 126l-36 14-19 28 13 31 42 22 42-22 13-31-19-28z" fill="#cba34d" stroke="#151515" stroke-width="5"/><path d="M225 165l18-13 13 9 13-9 18 13-9 25-22 15-22-15z" fill="#151515"/><text x="256" y="275" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="55" fill="#111">MILELE FIT</text><path d="M65 292H447L420 352H92Z" fill="#111" stroke="#c91b25" stroke-width="5"/><text x="256" y="336" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="47" fill="#e4b94f">RUGBY HQ</text></g></svg>"""
+	var material := _material(Color.WHITE, 0.0, 0.62)
+	if image.load_svg_from_string(svg) == OK:
+		material.albedo_texture = ImageTexture.create_from_image(image)
+	return material
