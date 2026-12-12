@@ -469,7 +469,7 @@ func _build_rdh_rugby_portal() -> void:
 	var gate := Node3D.new()
 	gate.name = "RDHRugbyPortal"
 	add_child(gate)
-	gate.position = Vector3(-5.8, 0.0, 4.8)
+	gate.position = Vector3(-5.8, 0.0, -0.5)
 	var gold := _material(Color(0.85, 0.65, 0.22), 0.3, 0.4, Color(0.85, 0.65, 0.22), 1.2)
 	var emerald := _material(Color(0.02, 0.35, 0.22), 0.1, 0.4, Color(0.02, 0.35, 0.22), 1.5)
 	_cylinder("PortalRim", 1.05, 0.06, Vector3(0, 0.03, 0), gold, gate)
@@ -503,7 +503,7 @@ func _on_rdh_rugby_portal_entered(body: Node3D) -> void:
 	if _rdh_portal_pending or not body is GymPlayerController:
 		return
 	_rdh_portal_pending = true
-	JavaScriptBridge.eval("window.parent.location.assign('/game/rugby-hq/index.html')")
+	JavaScriptBridge.eval("window.parent.location.assign('/game/rugby-hq/index.html?entry=rdh-training')")
 
 func _rdh_ball_material() -> StandardMaterial3D:
 	var image := Image.new()
