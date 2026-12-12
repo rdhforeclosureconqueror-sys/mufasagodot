@@ -26,3 +26,10 @@ atlas.save(out / "atlas.jpg", quality=85, optimize=True)
 size = sum(p.stat().st_size for p in out.glob("*.jpg"))
 assert 0 < size < 2_000_000, size
 print(f"RDH gallery compressed assets: {size} bytes")
+
+for name in ("waterfallsoundbowl", "yoga", "poolside", "runclub", "fitness"):
+    with urlopen("https://raw.githubusercontent.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/d6b74f0f7d10c294ab5341525889b0eb74bf5e31/public/" + name + ".jpg", timeout=60) as response:
+        data = response.read(5_000_001)
+    assert len(data) <= 5_000_000
+    with Image.open(BytesIO(data)) as original:
+        ImageOps.fit(original.convert("RGB"), (768, 432), Image.Resampling.LANCZOS).save(out / ("community_" + name + ".jpg"), quality=85, optimize=True)
