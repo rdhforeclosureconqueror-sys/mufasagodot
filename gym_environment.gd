@@ -10,8 +10,16 @@ var status_label: Label
 var phase_label: Label
 var mirror_viewport: SubViewport
 
+var _community_lounge := false
+
 func _ready() -> void:
+	if OS.has_feature("web"):
+		_community_lounge = str(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('room') || ''")) == "community"
 	_build_environment()
+	if _community_lounge:
+		_build_community_art.call_deferred()
+		_build_rdh_elevator()
+		return
 	_load_rdh_gallery.call_deferred()
 	_build_rdh_rugby_portal()
 	_build_rdh_elevator()
@@ -114,6 +122,10 @@ func _build_environment() -> void:
 	_build_navigation_region()
 
 	_build_ceiling_lights()
+	if _community_lounge:
+		_box("CommunityLeftWall", Vector3(0.25, 6.0, 14.0), Vector3(-9, 2.9, 0), wall_material)
+		_build_camera()
+		return
 	_build_mirror_wall()
 	_build_brand_wall()
 	_build_test_zone()
@@ -607,7 +619,7 @@ func _build_rdh_elevator() -> void:
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(heading)
 	var status := Label.new()
-	status.text = "25 FLOORS  •  03 AVAILABLE"
+	status.text = "25 FLOORS  •  COMING SOON" if _community_lounge else "25 FLOORS  •  03 AVAILABLE"
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status.add_theme_color_override("font_color", Color("#8bd9ad"))
 	stack.add_child(status)
@@ -628,7 +640,7 @@ func _build_rdh_elevator() -> void:
 		button.add_theme_stylebox_override("disabled", _rdh_card_style(Color("#142720"), Color("#30463b"), 9, 3))
 		button.add_theme_color_override("font_color", Color("#f4dfab"))
 		button.add_theme_color_override("font_disabled_color", Color("#87998e"))
-		button.disabled = not destination["enabled"]
+		button.disabled = _community_lounge or not destination["enabled"]
 		button.pressed.connect(_rdh_elevator_select.bind(destination["id"]))
 		grid.add_child(button)
 	var legend := Label.new()
@@ -666,7 +678,7 @@ func _rdh_elevator_exit(body: Node3D) -> void:
 		_rdh_elevator_panel.hide()
 
 func _rdh_elevator_select(destination_id: String) -> void:
-	if not _rdh_elevator_inside or _rdh_elevator_departing:
+	if _community_lounge or not _rdh_elevator_inside or _rdh_elevator_departing:
 		return
 	for destination in RDH_DESTINATIONS:
 		if destination["id"] == destination_id and destination["enabled"]:
@@ -683,3 +695,26 @@ func _rdh_elevator_select(destination_id: String) -> void:
 				return
 			JavaScriptBridge.eval("window.parent.location.assign('/game/rugby-hq/index.html?entry=rdh-training&destination=" + destination_id + "')")
 			return
+
+func _build_community_art() -> void:
+	var lion := get_parent().get_node_or_null("MufasaGym")
+	if lion != null:
+		lion.queue_free()
+	var paths := ["waterfallsoundbowl", "yoga", "poolside", "runclub", "fitness"]
+	var positions := [Vector3(-4.4, 2.8, -6.84), Vector3(4.4, 2.8, -6.84), Vector3(8.84, 2.8, 0), Vector3(-8.84, 2.8, -3.4), Vector3(-8.84, 2.8, 3.4)]
+	var rotations := [0, 0, -90, 90, 90]
+	for i in range(paths.size()):
+		var texture := load("res://assets/rdh_gallery/community_" + paths[i] + ".jpg") as Texture2D
+		if texture == null:
+			continue
+		var material := StandardMaterial3D.new()
+		material.albedo_texture = texture
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		var quad := QuadMesh.new()
+		quad.size = Vector2(7.8 if i < 2 else 6.4, 4.4)
+		quad.material = material
+		var picture := MeshInstance3D.new()
+		picture.mesh = quad
+		picture.position = positions[i]
+		picture.rotation_degrees.y = rotations[i]
+		add_child(picture)
