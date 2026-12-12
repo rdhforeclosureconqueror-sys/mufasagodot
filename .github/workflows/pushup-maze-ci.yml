@@ -3,6 +3,7 @@ name: Push-Up Maze Practice Gate
 on:
   pull_request:
     paths:
+      - "gym_environment.gd"
       - "Main.tscn"
       - "main.gd"
       - "export_presets.cfg"
@@ -70,6 +71,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          "$GODOT_BIN" --headless --path "$GITHUB_WORKSPACE" --check-only -s res://gym_environment.gd
           "$GODOT_BIN" --headless --path "$GITHUB_WORKSPACE" --check-only -s res://main.gd
           "$GODOT_BIN" --headless --path "$GITHUB_WORKSPACE" --check-only -s res://scripts/pocketpt/pocketpt_bootstrap.gd
           "$GODOT_BIN" --headless --path "$GITHUB_WORKSPACE" --check-only -s res://scripts/pocketpt/pocketpt_bridge_debug.gd
