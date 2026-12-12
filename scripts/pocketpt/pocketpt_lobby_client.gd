@@ -41,6 +41,7 @@ var multiplayer_state: Dictionary = {
 	"lastError": ""
 }
 
+var _expected_room := ROOM_ID
 var _client: PocketPTGameClient
 var _player: GymPlayerController
 var _locomotion_animator: PocketPTLocomotionAnimator
@@ -338,6 +339,11 @@ func _on_bootstrap_accepted(payload: Dictionary) -> void:
 	_last_state_sent_at_ms = -1
 	_last_state_attempt_at_ms = -1
 	_last_state_attempt_seq = 0
+	_expected_room = ROOM_ID
+	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
+		if str(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('room') || ''")) == "community":
+			_expected_room = "community"
+	multiplayer_state["roomId"] = _expected_room
 	var member = payload.get("member")
 	if not member is Dictionary or str(member.get("id", "")).strip_edges().is_empty():
 		_set_first_failure("BOOTSTRAP", "MEMBER_MISSING")
@@ -407,6 +413,11 @@ func _start_browser_lobby(is_reconnect: bool) -> void:
 			return;
 		}
 		const config = parsed.data;
+		const expectedRoom = new URLSearchParams(window.location.search).get("room") === "community" ? "community" : "lions_den";
+		if (config.roomId !== expectedRoom) {
+			send({kind: "config_error", status: 0, errorCode: "LOBBY_ROOM_MISMATCH"});
+			return;
+		}
 		const path = String(config.websocketPath || "");
 		if (!path.startsWith("/")) {
 			send({kind: "config_error", status: 0, errorCode: "LOBBY_WS_PATH_INVALID"});
@@ -487,7 +498,7 @@ func _handle_config_event(event: Dictionary) -> void:
 		_connect_in_flight = false
 		_set_first_failure("LOBBY_CONFIG", "CONFIG_INVALID")
 		return
-	if int(config.get("protocolVersion", 0)) != PROTOCOL_VERSION or str(config.get("roomId", "")) != ROOM_ID:
+	if int(config.get("protocolVersion", 0)) != PROTOCOL_VERSION or str(config.get("roomId", "")) != _expected_room:
 		_connect_in_flight = false
 		_set_first_failure("LOBBY_CONFIG", "CONFIG_CONTRACT_MISMATCH")
 		return
@@ -534,7 +545,7 @@ func _ingest_server_message(payload: Dictionary) -> bool:
 		_set_first_failure("STATE_RECEIVE", "MESSAGE_TYPE_MISSING")
 		return false
 	if message_type != "ERROR":
-		if int(payload.get("protocolVersion", 0)) != PROTOCOL_VERSION or str(payload.get("roomId", "")) != ROOM_ID:
+		if int(payload.get("protocolVersion", 0)) != PROTOCOL_VERSION or str(payload.get("roomId", "")) != _expected_room:
 			_set_first_failure("STATE_RECEIVE", "SERVER_CONTRACT_MISMATCH")
 			return false
 	match message_type:
