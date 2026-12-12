@@ -383,17 +383,6 @@ func set_movement_status(status: String, detail := "") -> void:
 
 # RDH Living Gallery: visual-only, no collision or gameplay changes.
 # Use existing same-origin Rugby HQ assets; leave original room intact on failure.
-const RDH_ART := [
-	"157E7194-1612-46DD-AFED-06C9396FD18B.png",
-	"31C75BC0-07AF-47F5-95E1-7EB70E4EAB5E.png",
-	"3C713031-6070-4860-AD08-209895D1FD15.png",
-	"66F547FD-93D8-45F5-B3CD-B17DAB57563C.png",
-	"7D6D2BB2-8267-4EF5-9298-DA07CE7B18DD.png",
-	"9C28BFE6-A022-46DC-ADEB-9DD37816412B.png",
-	"AC1917EE-D628-44D2-9024-723DED961C0F.png",
-	"BD999851-BB19-498C-A843-2FDDB2692EB3.png",
-	"F8B5B19D-FF9B-43C4-A778-AD3784A6441F.png"
-]
 const RDH_SHADER := """
 shader_type spatial;
 render_mode unshaded, cull_disabled;
@@ -417,48 +406,12 @@ void fragment() {
 func _load_rdh_gallery() -> void:
 	if not OS.has_feature("web"):
 		return
-	var origin = JavaScriptBridge.eval("window.location.origin")
-	if not origin is String or not origin.begins_with("https://"):
+	if not ResourceLoader.exists("res://assets/rdh_gallery/atlas.jpg") or not ResourceLoader.exists("res://assets/rdh_gallery/ceiling.jpg"):
 		return
-	var atlas := Image.create(1536, 864, false, Image.FORMAT_RGB8)
-	var ceiling_texture: ImageTexture
-	for i in range(RDH_ART.size()):
-		var request := HTTPRequest.new()
-		request.timeout = 20.0
-		request.body_size_limit = 5000000
-		add_child(request)
-		var err := request.request(origin + "/assets/rugby/backgrounds/" + RDH_ART[i])
-		if err != OK:
-			request.queue_free()
-			return
-		var response: Array = await request.request_completed
-		request.queue_free()
-		if response[0] != HTTPRequest.RESULT_SUCCESS or response[1] != 200:
-			return
-		var picture := Image.new()
-		if picture.load_png_from_buffer(response[3]) != OK or picture.is_empty():
-			return
-		# Center-crop to the wall tile aspect; atlas storage is resampled.
-		var w := picture.get_width()
-		var h := picture.get_height()
-		var crop_w := mini(w, int(float(h) * (62.88 / 9.0 / 5.2)))
-		var crop_h := mini(h, int(float(w) / (62.88 / 9.0 / 5.2)))
-		if crop_w < 1 or crop_h < 1:
-			return
-		picture = picture.get_region(Rect2i(int((w - crop_w) / 2.0), int((h - crop_h) / 2.0), crop_w, crop_h))
-		picture.resize(512, 288, Image.INTERPOLATE_LANCZOS)
-		picture.convert(Image.FORMAT_RGB8)
-		atlas.blit_rect(picture, Rect2i(0, 0, 512, 288), Vector2i((i % 3) * 512, int(i / 3.0) * 288))
-		if i == 0:
-			var overhead := Image.new()
-			if overhead.load_png_from_buffer(response[3]) != OK:
-				return
-			var cw := mini(w, int(float(h) * 16.0 / 9.0))
-			var ch := mini(h, int(float(w) * 9.0 / 16.0))
-			overhead = overhead.get_region(Rect2i(int((w - cw) / 2.0), int((h - ch) / 2.0), cw, ch))
-			overhead.resize(1024, 576, Image.INTERPOLATE_LANCZOS)
-			ceiling_texture = ImageTexture.create_from_image(overhead)
-	var texture := ImageTexture.create_from_image(atlas)
+	var texture := load("res://assets/rdh_gallery/atlas.jpg") as Texture2D
+	var ceiling_texture := load("res://assets/rdh_gallery/ceiling.jpg") as Texture2D
+	if texture == null or ceiling_texture == null:
+		return
 	var shader := Shader.new()
 	shader.code = RDH_SHADER
 	var gallery := Node3D.new()
