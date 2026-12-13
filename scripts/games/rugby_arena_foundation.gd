@@ -87,7 +87,7 @@ func _build_return_gate(material: Material) -> void:
 	collision.shape = shape
 	collision.position.y = 1
 	gate.add_child(collision)
-	gate.body_entered.connect(_return_to_rdh)
+	gate.body_entered.connect(_return_to_rdh, CONNECT_DEFERRED)
 
 func _return_to_rdh(body: Node3D) -> void:
 	if not body is GymPlayerController:
