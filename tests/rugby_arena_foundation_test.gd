@@ -108,6 +108,40 @@ func _run() -> void:
 	_expect(viewport.render_target_update_mode == SubViewport.UPDATE_ALWAYS and nav.enabled, "viewport and navigation restored")
 	visual.free()
 	host.free()
+	# Exercise the real host and destination lifecycle, not just isolated helpers.
+	floor.queue_free()
+	preview.queue_free()
+	await process_frame
+	var integrated := GymScript.new()
+	integrated.name = "GymEnvironment"
+	current_scene.add_child(integrated)
+	await process_frame
+	var reef := UnderwaterLearningPreview.new()
+	current_scene.add_child(reef)
+	await process_frame
+	var reef_root := reef.get_node("UnderwaterLearningReef") as Node3D
+	_expect(not reef_root.visible, "reef dormant on startup")
+	for i in range(2):
+		integrated._enter_rugby_arena(player)
+		var arena := integrated.get("_rugby_arena") as Node3D
+		_expect(arena.visible and not reef_root.visible, "only rugby destination visible")
+		_expect(not integrated.get_node("RubberFloor").visible, "RDH hidden in rugby")
+		for frame in range(30):
+			await physics_frame
+		_expect(player.is_on_floor(), "integrated rugby grounding")
+		arena.call("_return_to_rdh", player)
+		for frame in range(30):
+			await physics_frame
+		_expect(player.is_on_floor() and not arena.visible, "integrated RDH return and rugby dormant")
+		_expect(reef.enter_preview_for_test(), "reef entry succeeds")
+		_expect(reef_root.visible and not arena.visible, "only reef destination visible")
+		for frame in range(30):
+			await physics_frame
+		_expect(player.is_on_floor(), "integrated reef grounding")
+		reef._return_to_gym()
+		for frame in range(30):
+			await physics_frame
+		_expect(player.is_on_floor() and not reef_root.visible, "integrated reef return")
 	if failures.is_empty():
 		print("RUGBY_ARENA_TEST: PASS")
 		quit(0)
