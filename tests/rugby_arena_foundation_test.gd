@@ -1,6 +1,7 @@
 extends SceneTree
 
 const PlayerScript = preload("res://player.gd")
+const GymScript = preload("res://gym_environment.gd")
 const PreviewScript = preload("res://scripts/games/rugby_arena_foundation.gd")
 
 var failures: Array[String] = []
@@ -87,6 +88,26 @@ func _run() -> void:
 		await physics_frame
 	for ball in balls:
 		_expect(ball.global_position.y > 0.05 and ball.global_position.y < 0.5, "ball rests above turf")
+	var host := GymScript.new()
+	var visual := Node3D.new()
+	var hidden := Node3D.new()
+	hidden.visible = false
+	visual.add_child(hidden)
+	var viewport := SubViewport.new()
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	visual.add_child(viewport)
+	var nav := NavigationRegion3D.new()
+	visual.add_child(nav)
+	host._suspend_room_node(visual)
+	_expect(not visual.visible and visual.process_mode == Node.PROCESS_MODE_DISABLED, "inactive room hidden and disabled")
+	_expect(viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED, "inactive mirror disabled")
+	_expect(not nav.enabled, "inactive navigation disabled")
+	host._restore_room_nodes(visual)
+	_expect(visual.visible and not hidden.visible, "original visibility restored")
+	_expect(visual.process_mode == Node.PROCESS_MODE_INHERIT, "original process mode restored")
+	_expect(viewport.render_target_update_mode == SubViewport.UPDATE_ALWAYS and nav.enabled, "viewport and navigation restored")
+	visual.free()
+	host.free()
 	if failures.is_empty():
 		print("RUGBY_ARENA_TEST: PASS")
 		quit(0)
