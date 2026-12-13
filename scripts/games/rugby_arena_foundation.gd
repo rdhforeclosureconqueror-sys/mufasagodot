@@ -98,8 +98,13 @@ func _return_to_rdh(body: Node3D) -> void:
 		return
 	var player := body as GymPlayerController
 	player.stop_navigation()
+	var room_host := get_parent()
+	if room_host.has_method("restore_rdh_from_rugby"):
+		room_host.call("restore_rdh_from_rugby")
 	player.global_position = Vector3(-3.5, 0.76, -0.5)
 	player.velocity = Vector3.ZERO
+	if room_host.has_method("suspend_rugby_after_return"):
+		room_host.call("suspend_rugby_after_return")
 
 func _build_stadium() -> void:
 	var concrete := StandardMaterial3D.new()
