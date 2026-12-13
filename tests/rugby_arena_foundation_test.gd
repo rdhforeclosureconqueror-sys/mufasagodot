@@ -39,6 +39,17 @@ func _initialize() -> void:
 func _run() -> void:
 	_expect(preview.get_node_or_null("RugbyField/Turf") is StaticBody3D, "solid turf exists")
 	_expect(preview.get_node_or_null("RugbyField/RugbyReturnGate") is Area3D, "return portal exists")
+	var balls: Array[RigidBody3D] = []
+	var stands := 0
+	for child in preview.get_node("RugbyField").get_children():
+		if child is RigidBody3D:
+			balls.append(child)
+			_expect(child.get_child(1) is CollisionShape3D, "ball collision exists")
+			_expect(absf(child.mass - 0.43) < 0.001, "ball mass")
+		if child is MeshInstance3D and child.mesh is BoxMesh and is_equal_approx(child.mesh.size.x, 1.5) and is_equal_approx(child.mesh.size.z, 54.0):
+			stands += 1
+	_expect(balls.size() == 3, "three physical rugby balls")
+	_expect(stands == 12, "six stadium tiers per sideline")
 	var uprights := 0
 	var crossbars := 0
 	for child in preview.get_node("RugbyField").get_children():
@@ -67,6 +78,10 @@ func _run() -> void:
 		for frame in range(30):
 			await physics_frame
 		_expect(player.is_on_floor(), "avatar grounded after RDH return")
+	for frame in range(60):
+		await physics_frame
+	for ball in balls:
+		_expect(ball.global_position.y > 0.05 and ball.global_position.y < 0.5, "ball rests above turf")
 	if failures.is_empty():
 		print("RUGBY_ARENA_TEST: PASS")
 		quit(0)
