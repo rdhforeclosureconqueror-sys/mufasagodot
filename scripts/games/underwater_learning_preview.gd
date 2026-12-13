@@ -63,13 +63,16 @@ func _ready() -> void:
 	_build_reef_world()
 	_build_hud()
 	_validate_structure()
+	var host := _room_host()
+	if host != null:
+		host.call("_suspend_room_node", _reef_root)
 	set_process(true)
 	_publish()
 
 func _process(delta: float) -> void:
-	_animate_fish(delta)
 	if str(state.get("status", "IDLE")) != "ACTIVE":
 		return
+	_animate_fish(delta)
 	if _player == null or not is_instance_valid(_player):
 		_set_first_failure("REEF_PLAYER_BIND", "PLAYER_MISSING_DURING_PREVIEW")
 		return
@@ -450,12 +453,23 @@ func _validate_structure() -> void:
 
 func _on_entry_body_entered(body: Node) -> void:
 	if body == _player and str(state.get("status", "IDLE")) != "ACTIVE":
-		_enter_reef()
+		_enter_reef.call_deferred()
+
+func _room_host() -> Node:
+	var host := get_parent().get_node_or_null("GymEnvironment")
+	if host != null and host.has_method("suspend_rdh_for_destination"):
+		return host
+	return null
 
 func _enter_reef() -> bool:
 	if not bool(state.get("reefReady", false)) or _player == null or not is_instance_valid(_player):
 		_set_first_failure("REEF_ENTER", "STRUCTURE_NOT_READY")
 		return false
+	var host := _room_host()
+	if host != null:
+		if bool(host.get("_rdh_suspended")):
+			return false
+		host.call("_restore_room_nodes", _reef_root)
 	_player.stop_navigation()
 	_player.global_position = _reef_root.global_position + REEF_SPAWN_LOCAL
 	_player.global_rotation = Vector3.ZERO
@@ -464,6 +478,8 @@ func _enter_reef() -> bool:
 	state["status"] = "ACTIVE"
 	state["oxygen"] = OXYGEN_MAX
 	state["inAirBubble"] = false
+	if host != null:
+		host.call("suspend_rdh_for_destination")
 	state["lastEvent"] = "REEF_ENTERED"
 	_hud_layer.visible = true
 	_update_hud()
@@ -472,11 +488,14 @@ func _enter_reef() -> bool:
 
 func _on_return_body_entered(body: Node) -> void:
 	if body == _player and str(state.get("status", "IDLE")) == "ACTIVE":
-		_return_to_gym()
+		_return_to_gym.call_deferred()
 
 func _return_to_gym() -> void:
 	if _player == null or not is_instance_valid(_player):
 		return
+	var host := _room_host()
+	if host != null:
+		host.call("restore_rdh_from_rugby")
 	_player.stop_navigation()
 	_player.global_position = GYM_RETURN_POSITION
 	_player.global_rotation = Vector3.ZERO
@@ -484,6 +503,8 @@ func _return_to_gym() -> void:
 	state["status"] = "IDLE"
 	state["inAirBubble"] = false
 	state["oxygen"] = OXYGEN_MAX
+	if host != null:
+		host.call("_suspend_room_node", _reef_root)
 	state["lastEvent"] = "RETURNED_TO_GYM"
 	_hud_layer.visible = false
 	_publish()
