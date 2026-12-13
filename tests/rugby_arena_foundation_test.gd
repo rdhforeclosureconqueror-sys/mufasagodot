@@ -1,0 +1,66 @@
+extends SceneTree
+
+const PlayerScript = preload("res://player.gd")
+const PreviewScript = preload("res://scripts/games/rugby_arena_foundation.gd")
+
+var failures: Array[String] = []
+var player: GymPlayerController
+var preview: Node3D
+
+func _initialize() -> void:
+	var scene := Node3D.new()
+	scene.name = "RugbyArenaTestScene"
+	root.add_child(scene)
+	current_scene = scene
+
+	player = PlayerScript.new()
+	player.name = "player"
+	var collision := CollisionShape3D.new()
+	collision.name = "CollisionShape3D"
+	var capsule := CapsuleShape3D.new()
+	capsule.height = 1.5
+	collision.shape = capsule
+	player.add_child(collision)
+	var spring_arm := SpringArm3D.new()
+	spring_arm.name = "SpringArm3D"
+	player.add_child(spring_arm)
+	var agent := NavigationAgent3D.new()
+	agent.name = "NavigationAgent3D"
+	player.add_child(agent)
+	var avatar_anchor := Node3D.new()
+	avatar_anchor.name = "avataranchor"
+	player.add_child(avatar_anchor)
+	scene.add_child(player)
+
+	preview = PreviewScript.new()
+	scene.add_child(preview)
+	call_deferred("_run")
+
+func _run() -> void:
+	_expect(preview.get_node_or_null("RugbyField/Turf") is StaticBody3D, "solid turf exists")
+	_expect(preview.get_node_or_null("RugbyField/RugbyReturnGate") is Area3D, "return portal exists")
+	var uprights := 0
+	var crossbars := 0
+	for child in preview.get_node("RugbyField").get_children():
+		if child is MeshInstance3D and child.mesh is BoxMesh:
+			if child.mesh.size.is_equal_approx(Vector3(0.12, 6, 0.12)):
+				uprights += 1
+			if child.mesh.size.is_equal_approx(Vector3(5.6, 0.12, 0.12)):
+				crossbars += 1
+	_expect(uprights == 4 and crossbars == 2, "two complete H posts")
+	for i in range(2):
+		preview.enter_field(player)
+		_expect(player.global_position.distance_to(Vector3(0, 0.76, -179)) < 0.001, "field spawn")
+		preview._return_to_rdh(player)
+		_expect(player.global_position.distance_to(Vector3(-3.5, 0.76, -0.5)) < 0.001, "return spawn")
+	if failures.is_empty():
+		print("RUGBY_ARENA_TEST: PASS")
+		quit(0)
+	else:
+		for failure in failures:
+			push_error(failure)
+		quit(1)
+
+func _expect(condition: bool, description: String) -> void:
+	if not condition:
+		failures.append(description)
