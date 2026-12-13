@@ -85,13 +85,18 @@ func _run() -> void:
 	var main_source := FileAccess.get_file_as_string("res://main.gd")
 	_expect(main_source.contains("MAIN_SCENE_READY"), "main scene must report before PocketPT bootstrap so pre-bootstrap failures are visible")
 
+	var gym_source := FileAccess.get_file_as_string("res://gym_environment.gd")
+	_expect(not gym_source.contains("preload(\"res://scripts/games/rugby_arena_foundation.gd\")"), "rugby arena must not preload into RDH startup")
+	_expect(gym_source.contains("load(\"res://scripts/games/rugby_arena_foundation.gd\")"), "rugby arena must load dynamically")
+
 	var export_presets := FileAccess.get_file_as_string("res://export_presets.cfg")
 	for deferred_path in [
 		"res://scripts/pocketpt/pocketpt_remote_avatar_loader.gd",
 		"res://scripts/pocketpt/pocketpt_lobby_client.gd",
 		"res://scripts/pocketpt/pocketpt_remote_player.gd",
 		"res://scripts/games/pushup_maze_practice.gd",
-		"res://scripts/games/pushup_maze_diagnostic_bridge.gd"
+		"res://scripts/games/pushup_maze_diagnostic_bridge.gd",
+		"res://scripts/games/rugby_arena_foundation.gd"
 	]:
 		_expect(export_presets.contains("\"%s\"" % deferred_path), "Web export must include deferred runtime: %s" % deferred_path)
 
