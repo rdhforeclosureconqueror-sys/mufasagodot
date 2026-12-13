@@ -522,7 +522,7 @@ func _on_rdh_rugby_portal_entered(body: Node3D) -> void:
 	_enter_rugby_arena.call_deferred(body)
 
 func _enter_rugby_arena(body: GymPlayerController) -> void:
-	if not is_instance_valid(body):
+	if not is_instance_valid(body) or _rdh_suspended:
 		return
 	if not is_instance_valid(_rugby_arena):
 		var arena_script = load("res://scripts/games/rugby_arena_foundation.gd")
@@ -535,6 +535,11 @@ func _enter_rugby_arena(body: GymPlayerController) -> void:
 		return
 	_restore_room_nodes(_rugby_arena)
 	_rugby_arena.call("enter_field", body)
+	suspend_rdh_for_destination()
+
+func suspend_rdh_for_destination() -> void:
+	if _rdh_suspended:
+		return
 	_rdh_suspended = true
 	for child in get_children():
 		if child != _rugby_arena and not child is WorldEnvironment and not child is Camera3D:
