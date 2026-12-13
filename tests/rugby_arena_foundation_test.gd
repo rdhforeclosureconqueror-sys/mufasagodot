@@ -40,16 +40,21 @@ func _run() -> void:
 	_expect(preview.get_node_or_null("RugbyField/Turf") is StaticBody3D, "solid turf exists")
 	_expect(preview.get_node_or_null("RugbyField/RugbyReturnGate") is Area3D, "return portal exists")
 	var balls: Array[RigidBody3D] = []
-	var stands := 0
+	var batches := 0
+	var instances := 0
 	for child in preview.get_node("RugbyField").get_children():
 		if child is RigidBody3D:
 			balls.append(child)
 			_expect(child.get_child(1) is CollisionShape3D, "ball collision exists")
+			var hull := (child.get_child(1) as CollisionShape3D).shape as ConvexPolygonShape3D
+			_expect(hull != null and hull.points.size() == 42, "bounded ball collision complexity")
 			_expect(absf(child.mass - 0.43) < 0.001, "ball mass")
-		if child is MeshInstance3D and child.mesh is BoxMesh and is_equal_approx(child.mesh.size.x, 1.5) and is_equal_approx(child.mesh.size.z, 54.0):
-			stands += 1
+		if child is MultiMeshInstance3D:
+			batches += 1
+			instances += child.multimesh.instance_count
+			_expect(child.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "stadium shadows disabled")
 	_expect(balls.size() == 3, "three physical rugby balls")
-	_expect(stands == 12, "six stadium tiers per sideline")
+	_expect(batches == 3 and instances == 60, "stadium geometry preserved in three batches")
 	var uprights := 0
 	var crossbars := 0
 	for child in preview.get_node("RugbyField").get_children():
