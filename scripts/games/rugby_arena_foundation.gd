@@ -3,6 +3,7 @@ extends Node3D
 const FIELD_ORIGIN := Vector3(0, 0, -200)
 const FIELD_SIZE := Vector3(34, 0.3, 52)
 var field: Node3D
+var stadium_batches: Dictionary = {}
 
 func _ready() -> void:
 	field = Node3D.new()
@@ -102,23 +103,27 @@ func _return_to_rdh(body: Node3D) -> void:
 
 func _build_stadium() -> void:
 	var concrete := StandardMaterial3D.new()
+	concrete.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	concrete.albedo_color = Color(0.16, 0.19, 0.23)
 	var seats := StandardMaterial3D.new()
+	seats.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	seats.albedo_color = Color(0.05, 0.28, 0.19)
 	var gold := StandardMaterial3D.new()
+	gold.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	gold.albedo_color = Color(0.85, 0.64, 0.18)
 	for side in [-1, 1]:
 		for tier in range(6):
 			var h := float(tier + 1) * 0.65
-			_visual_box("SideStand", Vector3(1.5, h, 54), Vector3(side * (18.5 + tier * 1.5), h / 2, 0), concrete, field)
-			_visual_box("SeatRow", Vector3(1.2, 0.22, 53), Vector3(side * (18.5 + tier * 1.5), h + 0.12, 0), seats, field)
-			_visual_box("EndStand", Vector3(34, h, 1.5), Vector3(0, h / 2, side * (27.5 + tier * 1.5)), concrete, field)
-			_visual_box("EndSeatRow", Vector3(33, 0.22, 1.2), Vector3(0, h + 0.12, side * (27.5 + tier * 1.5)), seats, field)
-		_visual_box("StadiumWall", Vector3(1, 7, 72), Vector3(side * 28, 3.5, 0), concrete, field)
-		_visual_box("EndStadiumWall", Vector3(56, 7, 1), Vector3(0, 3.5, side * 37), concrete, field)
+			_stadium_box("SideStand", Vector3(1.5, h, 54), Vector3(side * (18.5 + tier * 1.5), h / 2, 0), concrete, field)
+			_stadium_box("SeatRow", Vector3(1.2, 0.22, 53), Vector3(side * (18.5 + tier * 1.5), h + 0.12, 0), seats, field)
+			_stadium_box("EndStand", Vector3(34, h, 1.5), Vector3(0, h / 2, side * (27.5 + tier * 1.5)), concrete, field)
+			_stadium_box("EndSeatRow", Vector3(33, 0.22, 1.2), Vector3(0, h + 0.12, side * (27.5 + tier * 1.5)), seats, field)
+		_stadium_box("StadiumWall", Vector3(1, 7, 72), Vector3(side * 28, 3.5, 0), concrete, field)
+		_stadium_box("EndStadiumWall", Vector3(56, 7, 1), Vector3(0, 3.5, side * 37), concrete, field)
 		for z in [-30, 30]:
-			_visual_box("FloodlightMast", Vector3(0.3, 12, 0.3), Vector3(side * 26, 6, z), concrete, field)
-			_visual_box("FloodlightPanel", Vector3(2.4, 0.7, 0.4), Vector3(side * 26, 12, z), gold, field)
+			_stadium_box("FloodlightMast", Vector3(0.3, 12, 0.3), Vector3(side * 26, 6, z), concrete, field)
+			_stadium_box("FloodlightPanel", Vector3(2.4, 0.7, 0.4), Vector3(side * 26, 12, z), gold, field)
+	_flush_stadium_batches()
 	var sign := Label3D.new()
 	sign.text = "MILELE FIT RUGBY HQ"
 	sign.font_size = 96
@@ -127,16 +132,42 @@ func _build_stadium() -> void:
 	sign.position = Vector3(0, 5.8, -36.4)
 	field.add_child(sign)
 
+func _stadium_box(_node_name: String, size: Vector3, pos: Vector3, material: Material, _parent: Node3D) -> void:
+	if not stadium_batches.has(material):
+		stadium_batches[material] = []
+	stadium_batches[material].append(Transform3D(Basis.from_scale(size), pos))
+
+func _flush_stadium_batches() -> void:
+	for material in stadium_batches:
+		var transforms: Array = stadium_batches[material]
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3.ONE
+		mesh.material = material
+		var batch := MultiMesh.new()
+		batch.transform_format = MultiMesh.TRANSFORM_3D
+		batch.mesh = mesh
+		batch.instance_count = transforms.size()
+		for i in range(transforms.size()):
+			batch.set_instance_transform(i, transforms[i])
+		var visual := MultiMeshInstance3D.new()
+		visual.multimesh = batch
+		visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		field.add_child(visual)
+	stadium_batches.clear()
+
 func _build_ball(pos: Vector3) -> void:
 	var ball := RigidBody3D.new()
 	ball.name = "RugbyBall"
 	ball.position = pos
 	ball.mass = 0.43
+	ball.can_sleep = true
 	var physics := PhysicsMaterial.new()
 	physics.friction = 0.65
 	physics.bounce = 0.35
 	ball.physics_material_override = physics
 	var mesh := SphereMesh.new()
+	mesh.radial_segments = 12
+	mesh.rings = 6
 	mesh.radius = 0.095
 	mesh.height = 0.29
 	var material := StandardMaterial3D.new()
@@ -144,9 +175,18 @@ func _build_ball(pos: Vector3) -> void:
 	mesh.material = material
 	var visual := MeshInstance3D.new()
 	visual.mesh = mesh
+	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ball.add_child(visual)
 	var shape := ConvexPolygonShape3D.new()
-	shape.points = mesh.get_mesh_arrays()[Mesh.ARRAY_VERTEX]
+	var points := PackedVector3Array()
+	for latitude in range(1, 6):
+		var angle := PI * float(latitude) / 6.0
+		for longitude in range(8):
+			var azimuth := TAU * float(longitude) / 8.0
+			points.append(Vector3(0.095 * sin(angle) * cos(azimuth), 0.145 * cos(angle), 0.095 * sin(angle) * sin(azimuth)))
+	points.append(Vector3(0, 0.145, 0))
+	points.append(Vector3(0, -0.145, 0))
+	shape.points = points
 	var collision := CollisionShape3D.new()
 	collision.shape = shape
 	ball.add_child(collision)
