@@ -485,6 +485,8 @@ func _rdh_wall(parent: Node3D, shader: Shader, texture: Texture2D, pos: Vector3,
 var _rdh_portal_ball: MeshInstance3D
 var _rdh_portal_pending := false
 var _rugby_arena: Node3D
+var _rdh_suspended := false
+var _room_snapshot: Dictionary = {}
 
 func _build_rdh_rugby_portal() -> void:
 	if not OS.has_feature("web"):
@@ -511,7 +513,7 @@ func _build_rdh_rugby_portal() -> void:
 	area.body_entered.connect(_on_rdh_rugby_portal_entered)
 
 func _process(delta: float) -> void:
-	if is_instance_valid(_rdh_portal_ball):
+	if not _rdh_suspended and is_instance_valid(_rdh_portal_ball):
 		_rdh_portal_ball.rotate_y(delta * 0.45)
 
 func _on_rdh_rugby_portal_entered(body: Node3D) -> void:
@@ -529,7 +531,64 @@ func _enter_rugby_arena(body: GymPlayerController) -> void:
 			return
 		_rugby_arena = arena_script.new()
 		add_child(_rugby_arena)
+	if _rdh_suspended:
+		return
+	_restore_room_nodes(_rugby_arena)
 	_rugby_arena.call("enter_field", body)
+	_rdh_suspended = true
+	for child in get_children():
+		if child != _rugby_arena and not child is WorldEnvironment and not child is Camera3D:
+			_suspend_room_node(child)
+	var gym_model := get_parent().get_node_or_null("MufasaGym")
+	if gym_model != null:
+		_suspend_room_node(gym_model)
+
+func restore_rdh_from_rugby() -> void:
+	if not _rdh_suspended:
+		return
+	for child in get_children():
+		if child != _rugby_arena:
+			_restore_room_nodes(child)
+	var gym_model := get_parent().get_node_or_null("MufasaGym")
+	if gym_model != null:
+		_restore_room_nodes(gym_model)
+	_rdh_suspended = false
+
+func suspend_rugby_after_return() -> void:
+	if is_instance_valid(_rugby_arena):
+		_suspend_room_node(_rugby_arena)
+
+func _suspend_room_node(node: Node) -> void:
+	if _room_snapshot.has(node):
+		return
+	var saved := {"process": node.process_mode}
+	if node is Node3D or node is CanvasLayer or node is CanvasItem:
+		saved["visible"] = node.visible
+		node.visible = false
+	if node is SubViewport:
+		saved["viewport"] = node.render_target_update_mode
+		node.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	if node is NavigationRegion3D:
+		saved["navigation"] = node.enabled
+		node.enabled = false
+	_room_snapshot[node] = saved
+	node.process_mode = Node.PROCESS_MODE_DISABLED
+	for child in node.get_children():
+		_suspend_room_node(child)
+
+func _restore_room_nodes(node: Node) -> void:
+	if _room_snapshot.has(node):
+		var saved: Dictionary = _room_snapshot[node]
+		node.process_mode = saved["process"]
+		if saved.has("visible"):
+			node.visible = saved["visible"]
+		if saved.has("viewport"):
+			node.render_target_update_mode = saved["viewport"]
+		if saved.has("navigation"):
+			node.enabled = saved["navigation"]
+		_room_snapshot.erase(node)
+	for child in node.get_children():
+		_restore_room_nodes(child)
 
 func _rdh_ball_material() -> StandardMaterial3D:
 	var image := Image.new()
