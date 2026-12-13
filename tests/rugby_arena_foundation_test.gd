@@ -48,11 +48,25 @@ func _run() -> void:
 			if child.mesh.size.is_equal_approx(Vector3(5.6, 0.12, 0.12)):
 				crossbars += 1
 	_expect(uprights == 4 and crossbars == 2, "two complete H posts")
+	var floor := StaticBody3D.new()
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(18, 0.24, 14)
+	collision.shape = shape
+	collision.position.y = -0.12
+	floor.add_child(collision)
+	current_scene.add_child(floor)
 	for i in range(2):
 		preview.enter_field(player)
 		_expect(player.global_position.distance_to(Vector3(0, 0.76, -179)) < 0.001, "field spawn")
+		for frame in range(30):
+			await physics_frame
+		_expect(player.is_on_floor(), "avatar grounded on rugby turf")
 		preview._return_to_rdh(player)
 		_expect(player.global_position.distance_to(Vector3(-3.5, 0.76, -0.5)) < 0.001, "return spawn")
+		for frame in range(30):
+			await physics_frame
+		_expect(player.is_on_floor(), "avatar grounded after RDH return")
 	if failures.is_empty():
 		print("RUGBY_ARENA_TEST: PASS")
 		quit(0)
