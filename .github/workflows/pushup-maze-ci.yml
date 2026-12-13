@@ -17,6 +17,8 @@ on:
       - "tests/pushup_maze_practice_test.gd"
       - "tests/pushup_maze_diagnostic_bridge_test.gd"
       - "tests/underwater_learning_preview_test.gd"
+      - "tests/rugby_arena_foundation_test.gd"
+      - "scripts/games/rugby_arena_foundation.gd"
       - "tests/pocketpt_startup_isolation_test.gd"
       - "tests/pocketpt_live_mocap_test.gd"
       - ".github/workflows/pushup-maze-ci.yml"
@@ -102,6 +104,7 @@ jobs:
           "$GODOT_BIN" --headless --path "$GITHUB_WORKSPACE" -s res://tests/pushup_maze_practice_test.gd
           "$GODOT_BIN" --headless --path "$GITHUB_WORKSPACE" -s res://tests/pushup_maze_diagnostic_bridge_test.gd
           "$GODOT_BIN" --headless --path "$GITHUB_WORKSPACE" -s res://tests/underwater_learning_preview_test.gd
+          "$GODOT_BIN" --headless --path "$GITHUB_WORKSPACE" -s res://tests/rugby_arena_foundation_test.gd
 
       - name: Protect phone control and live mocap regressions
         shell: bash
