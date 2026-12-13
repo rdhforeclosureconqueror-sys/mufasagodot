@@ -484,10 +484,13 @@ func _rdh_wall(parent: Node3D, shader: Shader, texture: Texture2D, pos: Vector3,
 
 var _rdh_portal_ball: MeshInstance3D
 var _rdh_portal_pending := false
+var _rugby_arena: Node3D
 
 func _build_rdh_rugby_portal() -> void:
 	if not OS.has_feature("web"):
 		return
+	_rugby_arena = preload("res://scripts/games/rugby_arena_foundation.gd").new()
+	add_child(_rugby_arena)
 	var gate := Node3D.new()
 	gate.name = "RDHRugbyPortal"
 	add_child(gate)
@@ -516,8 +519,8 @@ func _process(delta: float) -> void:
 func _on_rdh_rugby_portal_entered(body: Node3D) -> void:
 	if _rdh_portal_pending or not body is GymPlayerController:
 		return
-	_rdh_portal_pending = true
-	JavaScriptBridge.eval("window.parent.location.assign('/game/rugby-hq/index.html?entry=rdh-training')")
+	if is_instance_valid(_rugby_arena):
+		_rugby_arena.call_deferred("enter_field", body)
 
 func _rdh_ball_material() -> StandardMaterial3D:
 	var image := Image.new()
