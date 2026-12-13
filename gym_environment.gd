@@ -489,8 +489,6 @@ var _rugby_arena: Node3D
 func _build_rdh_rugby_portal() -> void:
 	if not OS.has_feature("web"):
 		return
-	_rugby_arena = preload("res://scripts/games/rugby_arena_foundation.gd").new()
-	add_child(_rugby_arena)
 	var gate := Node3D.new()
 	gate.name = "RDHRugbyPortal"
 	add_child(gate)
@@ -519,8 +517,19 @@ func _process(delta: float) -> void:
 func _on_rdh_rugby_portal_entered(body: Node3D) -> void:
 	if _rdh_portal_pending or not body is GymPlayerController:
 		return
-	if is_instance_valid(_rugby_arena):
-		_rugby_arena.call_deferred("enter_field", body)
+	_enter_rugby_arena.call_deferred(body)
+
+func _enter_rugby_arena(body: GymPlayerController) -> void:
+	if not is_instance_valid(body):
+		return
+	if not is_instance_valid(_rugby_arena):
+		var arena_script = load("res://scripts/games/rugby_arena_foundation.gd")
+		if arena_script == null or not arena_script.can_instantiate():
+			push_error("RA-01: Rugby Arena resource unavailable; RDH retained")
+			return
+		_rugby_arena = arena_script.new()
+		add_child(_rugby_arena)
+	_rugby_arena.call("enter_field", body)
 
 func _rdh_ball_material() -> StandardMaterial3D:
 	var image := Image.new()
