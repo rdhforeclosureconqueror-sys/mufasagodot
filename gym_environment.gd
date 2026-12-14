@@ -17,6 +17,8 @@ var _perf_frames := 0
 var _perf_worst_ms := 0.0
 var _perf_room := ""
 var _perf_enabled := false
+var _perf_transition_start := 0
+var _perf_transition_ms := -1
 
 func _setup_performance_monitor() -> void:
 	if not OS.has_feature("web"):
@@ -45,6 +47,15 @@ func _performance_room() -> String:
 		return "Rugby HQ"
 	return "Underwater"
 
+func _begin_performance_transition() -> void:
+	if _perf_enabled:
+		_perf_transition_start = Time.get_ticks_usec()
+
+func _finish_performance_transition() -> void:
+	if _perf_enabled and _perf_transition_start > 0:
+		_perf_transition_ms = int((Time.get_ticks_usec() - _perf_transition_start) / 1000.0)
+		_perf_transition_start = 0
+
 func _sample_performance(delta: float) -> void:
 	if not _perf_enabled or not is_instance_valid(_perf_label):
 		return
@@ -60,7 +71,7 @@ func _sample_performance(delta: float) -> void:
 	if _perf_elapsed < 1.0:
 		return
 	var fps := float(_perf_frames) / _perf_elapsed
-	_perf_label.text = "%s | %.1f FPS | %.1f ms avg | %.1f ms worst\nDraw calls: %d | Render objects: %d" % [room, fps, 1000.0 / fps, _perf_worst_ms, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))]
+	_perf_label.text = "%s | %.1f FPS | %.1f ms avg | %.1f ms worst\nDraw calls: %d | Render objects: %d | Switch CPU: %s" % [room, fps, 1000.0 / fps, _perf_worst_ms, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)), "n/a" if _perf_transition_ms < 0 else "%d ms" % _perf_transition_ms]
 	_perf_elapsed = 0.0
 	_perf_frames = 0
 	_perf_worst_ms = 0.0
@@ -596,6 +607,7 @@ func _enter_rugby_arena(body: GymPlayerController) -> void:
 func suspend_rdh_for_destination() -> void:
 	if _rdh_suspended:
 		return
+	_begin_performance_transition()
 	_rdh_suspended = true
 	for child in get_children():
 		if child != _rugby_arena and not child is WorldEnvironment and not child is Camera3D:
@@ -603,10 +615,12 @@ func suspend_rdh_for_destination() -> void:
 	var gym_model := get_parent().get_node_or_null("MufasaGym")
 	if gym_model != null:
 		_suspend_room_node(gym_model)
+	_finish_performance_transition()
 
 func restore_rdh_from_rugby() -> void:
 	if not _rdh_suspended:
 		return
+	_begin_performance_transition()
 	for child in get_children():
 		if child != _rugby_arena:
 			_restore_room_nodes(child)
@@ -614,6 +628,7 @@ func restore_rdh_from_rugby() -> void:
 	if gym_model != null:
 		_restore_room_nodes(gym_model)
 	_rdh_suspended = false
+	_finish_performance_transition()
 
 func suspend_rugby_after_return() -> void:
 	if is_instance_valid(_rugby_arena):
