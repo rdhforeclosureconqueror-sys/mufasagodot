@@ -52,7 +52,10 @@ func _ready() -> void:
 	pickup_button.custom_minimum_size = Vector2(120, 48)
 	hud.add_child(pickup_button)
 	pickup_button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
-	pickup_button.position.x -= 136
+	pickup_button.offset_left = -136
+	pickup_button.offset_right = -16
+	pickup_button.offset_top = -24
+	pickup_button.offset_bottom = 24
 	pickup_button.hide()
 	pickup_button.pressed.connect(_pickup_nearest)
 
@@ -255,16 +258,19 @@ func _pickup_nearest() -> void:
 func _update_held_ball() -> void:
 	if not is_instance_valid(held_ball) or not is_instance_valid(carrier):
 		return
-	var direction := carrier.velocity
+	# Match the visible avatar's +Z facing axis, including stationary turns.
+	var direction := carrier.global_transform.basis * (Basis(Vector3.UP, carrier._visual_facing_yaw()) * Vector3.BACK)
 	direction.y = 0
-	if direction.length_squared() < 0.01:
-		direction = -carrier.global_transform.basis.z
-		direction.y = 0
 	held_ball.global_position = carrier.global_position + direction.normalized() * 0.48 + Vector3(0, 0.35, 0)
 
 func _release_possession() -> void:
 	if not is_instance_valid(held_ball):
 		return
+	# Separate the released ball from the avatar before restoring collision.
+	if is_instance_valid(carrier):
+		var direction := held_ball.global_position - carrier.global_position
+		direction.y = 0
+		held_ball.global_position = carrier.global_position + direction.normalized() * 0.9
 	held_ball.collision_layer = saved_layer
 	held_ball.collision_mask = saved_mask
 	held_ball.freeze = false
