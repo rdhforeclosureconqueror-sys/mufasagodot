@@ -4,6 +4,13 @@ const FIELD_ORIGIN := Vector3(0, 0, -200)
 const FIELD_SIZE := Vector3(34, 0.3, 52)
 var field: Node3D
 var stadium_batches: Dictionary = {}
+const PICKUP_RADIUS := 1.5
+var balls: Array[RigidBody3D] = []
+var carrier: GymPlayerController
+var held_ball: RigidBody3D
+var pickup_button: Button
+var saved_layer: int
+var saved_mask: int
 
 func _ready() -> void:
 	field = Node3D.new()
@@ -37,6 +44,17 @@ func _ready() -> void:
 	_build_stadium()
 	for pos in [Vector3(-5, 0.35, 12), Vector3(0, 0.35, 0), Vector3(5, 0.35, -12)]:
 		_build_ball(pos)
+	var hud := CanvasLayer.new()
+	hud.layer = 8
+	add_child(hud)
+	pickup_button = Button.new()
+	pickup_button.text = "Pick up"
+	pickup_button.custom_minimum_size = Vector2(120, 48)
+	hud.add_child(pickup_button)
+	pickup_button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	pickup_button.position.x -= 136
+	pickup_button.hide()
+	pickup_button.pressed.connect(_pickup_nearest)
 
 func _static_box(node_name: String, size: Vector3, pos: Vector3, material: Material, parent: Node3D) -> StaticBody3D:
 	var body := StaticBody3D.new()
@@ -69,6 +87,7 @@ func _visual_box(node_name: String, size: Vector3, pos: Vector3, material: Mater
 
 
 func enter_field(player: GymPlayerController) -> void:
+	carrier = player
 	player.stop_navigation()
 	player.global_position = field.global_position + Vector3(0, 0.76, 21)
 	player.velocity = Vector3.ZERO
@@ -97,6 +116,11 @@ func _return_to_rdh(body: Node3D) -> void:
 	if not body is GymPlayerController:
 		return
 	var player := body as GymPlayerController
+	if player != carrier:
+		return
+	_release_possession()
+	carrier = null
+	pickup_button.hide()
 	player.stop_navigation()
 	var room_host := get_parent()
 	if room_host.has_method("restore_rdh_from_rugby"):
@@ -197,3 +221,58 @@ func _build_ball(pos: Vector3) -> void:
 	ball.add_child(collision)
 	field.add_child(ball)
 	ball.rotation.z = PI / 2
+	balls.append(ball)
+
+func _nearest_loose_ball() -> RigidBody3D:
+	if not is_instance_valid(carrier) or is_instance_valid(held_ball):
+		return null
+	var nearest: RigidBody3D
+	var distance := PICKUP_RADIUS
+	for ball in balls:
+		if not is_instance_valid(ball):
+			continue
+		var gap := carrier.global_position.distance_to(ball.global_position)
+		if gap <= distance:
+			distance = gap
+			nearest = ball
+	return nearest
+
+func _pickup_nearest() -> void:
+	var ball := _nearest_loose_ball()
+	if ball == null:
+		return
+	held_ball = ball
+	saved_layer = ball.collision_layer
+	saved_mask = ball.collision_mask
+	ball.freeze = true
+	ball.collision_layer = 0
+	ball.collision_mask = 0
+	ball.linear_velocity = Vector3.ZERO
+	ball.angular_velocity = Vector3.ZERO
+	_update_held_ball()
+	pickup_button.hide()
+
+func _update_held_ball() -> void:
+	if not is_instance_valid(held_ball) or not is_instance_valid(carrier):
+		return
+	var direction := carrier.velocity
+	direction.y = 0
+	if direction.length_squared() < 0.01:
+		direction = -carrier.global_transform.basis.z
+		direction.y = 0
+	held_ball.global_position = carrier.global_position + direction.normalized() * 0.48 + Vector3(0, 0.35, 0)
+
+func _release_possession() -> void:
+	if not is_instance_valid(held_ball):
+		return
+	held_ball.collision_layer = saved_layer
+	held_ball.collision_mask = saved_mask
+	held_ball.freeze = false
+	held_ball.sleeping = false
+	held_ball = null
+
+func _physics_process(_delta: float) -> void:
+	if is_instance_valid(held_ball):
+		_update_held_ball()
+	if is_instance_valid(pickup_button):
+		pickup_button.visible = _nearest_loose_ball() != null
