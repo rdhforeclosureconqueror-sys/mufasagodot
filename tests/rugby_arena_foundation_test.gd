@@ -116,6 +116,14 @@ func _run() -> void:
 	integrated.name = "GymEnvironment"
 	current_scene.add_child(integrated)
 	await process_frame
+	_expect(not integrated._perf_enabled and not is_instance_valid(integrated._perf_label), "diagnostics disabled by default")
+	integrated._perf_enabled = true
+	var diagnostic_label := Label.new()
+	current_scene.add_child(diagnostic_label)
+	integrated._perf_label = diagnostic_label
+	for sample in range(65):
+		integrated._sample_performance(1.0 / 60.0)
+	_expect(diagnostic_label.text.contains("RDH") and diagnostic_label.text.contains("FPS"), "diagnostics report room and frame rate")
 	var reef := UnderwaterLearningPreview.new()
 	current_scene.add_child(reef)
 	await process_frame
@@ -124,6 +132,7 @@ func _run() -> void:
 	for i in range(2):
 		integrated._enter_rugby_arena(player)
 		var arena := integrated.get("_rugby_arena") as Node3D
+		_expect(integrated._performance_room() == "Rugby HQ" and integrated._perf_transition_ms >= 0, "rugby diagnostic room and timing")
 		_expect(arena.visible and not reef_root.visible, "only rugby destination visible")
 		_expect(not integrated.get_node("RubberFloor").visible, "RDH hidden in rugby")
 		for frame in range(30):
@@ -134,6 +143,7 @@ func _run() -> void:
 			await physics_frame
 		_expect(player.is_on_floor() and not arena.visible, "integrated RDH return and rugby dormant")
 		_expect(reef.enter_preview_for_test(), "reef entry succeeds")
+		_expect(integrated._performance_room() == "Underwater", "reef diagnostic room")
 		_expect(reef_root.visible and not arena.visible, "only reef destination visible")
 		for frame in range(30):
 			await physics_frame
@@ -142,6 +152,7 @@ func _run() -> void:
 		for frame in range(30):
 			await physics_frame
 		_expect(player.is_on_floor() and not reef_root.visible, "integrated reef return")
+		_expect(integrated._performance_room() == "RDH", "diagnostics restore RDH room")
 	if failures.is_empty():
 		print("RUGBY_ARENA_TEST: PASS")
 		quit(0)
