@@ -11,11 +11,77 @@ var phase_label: Label
 var mirror_viewport: SubViewport
 
 var _community_lounge := false
+var _perf_label: Label
+var _perf_elapsed := 0.0
+var _perf_frames := 0
+var _perf_worst_ms := 0.0
+var _perf_room := ""
+var _perf_enabled := false
+var _perf_transition_start := 0
+var _perf_transition_ms := -1
+
+func _setup_performance_monitor() -> void:
+	if not OS.has_feature("web"):
+		return
+	_perf_enabled = str(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('perf') || ''")) == "1"
+	if not _perf_enabled:
+		return
+	var layer := CanvasLayer.new()
+	layer.name = "LocalPerformanceMonitor"
+	layer.layer = 90
+	get_parent().add_child.call_deferred(layer)
+	_perf_label = Label.new()
+	_perf_label.position = Vector2(12, 80)
+	_perf_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_perf_label.add_theme_font_size_override("font_size", 14)
+	_perf_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_perf_label.add_theme_constant_override("outline_size", 5)
+	layer.add_child(_perf_label)
+
+func _performance_room() -> String:
+	if _community_lounge:
+		return "Community"
+	if not _rdh_suspended:
+		return "RDH"
+	if is_instance_valid(_rugby_arena) and _rugby_arena.visible:
+		return "Rugby HQ"
+	return "Underwater"
+
+func _begin_performance_transition() -> void:
+	if _perf_enabled:
+		_perf_transition_start = Time.get_ticks_usec()
+
+func _finish_performance_transition() -> void:
+	if _perf_enabled and _perf_transition_start > 0:
+		_perf_transition_ms = int((Time.get_ticks_usec() - _perf_transition_start) / 1000.0)
+		_perf_transition_start = 0
+
+func _sample_performance(delta: float) -> void:
+	if not _perf_enabled or not is_instance_valid(_perf_label):
+		return
+	var room := _performance_room()
+	if room != _perf_room:
+		_perf_room = room
+		_perf_elapsed = 0.0
+		_perf_frames = 0
+		_perf_worst_ms = 0.0
+	_perf_elapsed += delta
+	_perf_frames += 1
+	_perf_worst_ms = maxf(_perf_worst_ms, delta * 1000.0)
+	if _perf_elapsed < 1.0:
+		return
+	var fps := float(_perf_frames) / _perf_elapsed
+	_perf_label.text = "%s | %.1f FPS | %.1f ms avg | %.1f ms worst\nDraw calls: %d | Render objects: %d | Switch CPU: %s" % [room, fps, 1000.0 / fps, _perf_worst_ms, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)), "n/a" if _perf_transition_ms < 0 else "%d ms" % _perf_transition_ms]
+	_perf_elapsed = 0.0
+	_perf_frames = 0
+	_perf_worst_ms = 0.0
+
 
 func _ready() -> void:
 	if OS.has_feature("web"):
 		_community_lounge = str(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('room') || ''")) == "community"
 	_build_environment()
+	_setup_performance_monitor()
 	if _community_lounge:
 		_build_community_art.call_deferred()
 		_build_rdh_elevator()
@@ -513,6 +579,7 @@ func _build_rdh_rugby_portal() -> void:
 	area.body_entered.connect(_on_rdh_rugby_portal_entered)
 
 func _process(delta: float) -> void:
+	_sample_performance(delta)
 	if not _rdh_suspended and is_instance_valid(_rdh_portal_ball):
 		_rdh_portal_ball.rotate_y(delta * 0.45)
 
@@ -540,6 +607,7 @@ func _enter_rugby_arena(body: GymPlayerController) -> void:
 func suspend_rdh_for_destination() -> void:
 	if _rdh_suspended:
 		return
+	_begin_performance_transition()
 	_rdh_suspended = true
 	for child in get_children():
 		if child != _rugby_arena and not child is WorldEnvironment and not child is Camera3D:
@@ -547,10 +615,12 @@ func suspend_rdh_for_destination() -> void:
 	var gym_model := get_parent().get_node_or_null("MufasaGym")
 	if gym_model != null:
 		_suspend_room_node(gym_model)
+	_finish_performance_transition()
 
 func restore_rdh_from_rugby() -> void:
 	if not _rdh_suspended:
 		return
+	_begin_performance_transition()
 	for child in get_children():
 		if child != _rugby_arena:
 			_restore_room_nodes(child)
@@ -558,6 +628,7 @@ func restore_rdh_from_rugby() -> void:
 	if gym_model != null:
 		_restore_room_nodes(gym_model)
 	_rdh_suspended = false
+	_finish_performance_transition()
 
 func suspend_rugby_after_return() -> void:
 	if is_instance_valid(_rugby_arena):
