@@ -1,6 +1,7 @@
 extends SceneTree
 
 const PlayerScript = preload("res://player.gd")
+const GymScript = preload("res://gym_environment.gd")
 const PreviewScript = preload("res://scripts/games/rugby_arena_foundation.gd")
 
 var failures: Array[String] = []
@@ -87,6 +88,60 @@ func _run() -> void:
 		await physics_frame
 	for ball in balls:
 		_expect(ball.global_position.y > 0.05 and ball.global_position.y < 0.5, "ball rests above turf")
+	var host := GymScript.new()
+	var visual := Node3D.new()
+	var hidden := Node3D.new()
+	hidden.visible = false
+	visual.add_child(hidden)
+	var viewport := SubViewport.new()
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	visual.add_child(viewport)
+	var nav := NavigationRegion3D.new()
+	visual.add_child(nav)
+	host._suspend_room_node(visual)
+	_expect(not visual.visible and visual.process_mode == Node.PROCESS_MODE_DISABLED, "inactive room hidden and disabled")
+	_expect(viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED, "inactive mirror disabled")
+	_expect(not nav.enabled, "inactive navigation disabled")
+	host._restore_room_nodes(visual)
+	_expect(visual.visible and not hidden.visible, "original visibility restored")
+	_expect(visual.process_mode == Node.PROCESS_MODE_INHERIT, "original process mode restored")
+	_expect(viewport.render_target_update_mode == SubViewport.UPDATE_ALWAYS and nav.enabled, "viewport and navigation restored")
+	visual.free()
+	host.free()
+	# Exercise the real host and destination lifecycle, not just isolated helpers.
+	floor.queue_free()
+	preview.queue_free()
+	await process_frame
+	var integrated := GymScript.new()
+	integrated.name = "GymEnvironment"
+	current_scene.add_child(integrated)
+	await process_frame
+	var reef := UnderwaterLearningPreview.new()
+	current_scene.add_child(reef)
+	await process_frame
+	var reef_root := reef.get_node("UnderwaterLearningReef") as Node3D
+	_expect(not reef_root.visible, "reef dormant on startup")
+	for i in range(2):
+		integrated._enter_rugby_arena(player)
+		var arena := integrated.get("_rugby_arena") as Node3D
+		_expect(arena.visible and not reef_root.visible, "only rugby destination visible")
+		_expect(not integrated.get_node("RubberFloor").visible, "RDH hidden in rugby")
+		for frame in range(30):
+			await physics_frame
+		_expect(player.is_on_floor(), "integrated rugby grounding")
+		arena.call("_return_to_rdh", player)
+		for frame in range(30):
+			await physics_frame
+		_expect(player.is_on_floor() and not arena.visible, "integrated RDH return and rugby dormant")
+		_expect(reef.enter_preview_for_test(), "reef entry succeeds")
+		_expect(reef_root.visible and not arena.visible, "only reef destination visible")
+		for frame in range(30):
+			await physics_frame
+		_expect(player.is_on_floor(), "integrated reef grounding")
+		reef._return_to_gym()
+		for frame in range(30):
+			await physics_frame
+		_expect(player.is_on_floor() and not reef_root.visible, "integrated reef return")
 	if failures.is_empty():
 		print("RUGBY_ARENA_TEST: PASS")
 		quit(0)
