@@ -10,6 +10,14 @@ var arrived := false
 func _initialize() -> void:
 	var world := Node3D.new()
 	root.add_child(world)
+	current_scene = world
+	var gym := Node3D.new()
+	gym.name = "GymEnvironment"
+	world.add_child(gym)
+	var animation := Node.new()
+	animation.name = "AnimationProbe"
+	animation.process_mode = Node.PROCESS_MODE_ALWAYS
+	gym.add_child(animation)
 	var floor := StaticBody3D.new()
 	var floor_collision := CollisionShape3D.new()
 	var floor_shape := BoxShape3D.new()
@@ -25,6 +33,7 @@ func _initialize() -> void:
 	region.navigation_mesh = navigation_mesh
 	world.add_child(region)
 	player = PlayerScript.new()
+	player.name = "player"
 	var spring_arm := SpringArm3D.new()
 	spring_arm.name = "SpringArm3D"
 	player.add_child(spring_arm)
@@ -69,6 +78,28 @@ func _run() -> void:
 		return _finish(false, "player did not physically arrive; distance=%f" % distance)
 	if int(flow.state["outgoing_sequence"]) != 2 or not str(flow.state["pending_command"]).is_empty():
 		return _finish(false, "AT_MAT acknowledgement state was not completed")
+	var gym := current_scene.get_node("GymEnvironment")
+	var animation := gym.get_node("AnimationProbe")
+	var original_mode := player.process_mode
+	var rendering := RenderingServer.is_render_loop_enabled()
+	var suspend := _control(4, "GYM_NAVIGATION", "SET_CHALLENGE_SUSPENDED")
+	suspend["suspended"] = true
+	if flow.ingest_message_for_test(suspend):
+		return _finish(false, "suspension accepted during navigation")
+	flow.ingest_message_for_test(_control(5, "CAMERA_SETUP", "SET_CONTEXT"))
+	suspend = _control(6, "CAMERA_SETUP", "SET_CHALLENGE_SUSPENDED")
+	suspend["suspended"] = true
+	if not flow.ingest_message_for_test(suspend):
+		return _finish(false, "challenge suspension rejected")
+	if gym.can_process() or animation.can_process() or player.can_process() or RenderingServer.is_render_loop_enabled():
+		return _finish(false, "inactive resources still processing")
+	if not flow.can_process():
+		return _finish(false, "bridge disabled")
+	if flow.ingest_message_for_test(suspend):
+		return _finish(false, "stale suspension accepted")
+	flow.ingest_message_for_test(_control(7, "GYM_NAVIGATION", "SET_CONTEXT"))
+	if player.process_mode != original_mode or animation.process_mode != Node.PROCESS_MODE_ALWAYS or RenderingServer.is_render_loop_enabled() != rendering:
+		return _finish(false, "original resource states not restored")
 	_finish(true, "")
 
 func _message(event_name: String, sequence: int) -> Dictionary:
