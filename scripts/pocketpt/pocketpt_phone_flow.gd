@@ -45,6 +45,9 @@ var _strafe_left_clip := ""
 var _strafe_right_clip := ""
 var _requested_motion_action := ""
 var _session_expiry_unix := -1.0
+var _challenge_suspended := false
+var _challenge_process_modes: Dictionary = {}
+var _challenge_rendering_was_enabled := true
 
 func bind(client: PocketPTGameClient, player: GymPlayerController, avatar_loader: PocketPTAvatarLoader, locomotion_animator: PocketPTLocomotionAnimator = null) -> void:
 	_client = client
@@ -87,6 +90,7 @@ func expire_navigation_for_test() -> void:
 func capabilities() -> Dictionary:
 	return {
 		"contextLock": true,
+		"challengeResourceIsolation": true,
 		"touchNavigation": true,
 		"vectorNavigation": true,
 		"matApproach": _mat_target != null and is_instance_valid(_mat_target) and _player != null and _player.navigation_ready(),
@@ -165,7 +169,18 @@ func _accept_message(message: Dictionary) -> bool:
 		return true
 	if context not in CONTEXTS:
 		return false
+	if action == "SET_CHALLENGE_SUSPENDED":
+		if context != str(state["context"]) or not message.get("suspended") is bool:
+			return false
+		if bool(message["suspended"]) and context == "GYM_NAVIGATION":
+			return false
+		state["incoming_sequence"] = sequence
+		_set_challenge_suspended(bool(message["suspended"]))
+		_send_flow("ARENA_RESOURCE_STATE", {"suspended": _challenge_suspended})
+		return true
 	if action == "SET_CONTEXT":
+		if context == "GYM_NAVIGATION":
+			_set_challenge_suspended(false)
 		state["last_action"] = action
 		state["incoming_sequence"] = sequence
 		state["context"] = context
@@ -310,7 +325,35 @@ func _resolve_mat_target() -> void:
 	var nodes := get_tree().get_nodes_in_group("pocketpt_mat_target")
 	_mat_target = nodes[0] as Node3D if not nodes.is_empty() else null
 
+func _set_challenge_suspended(suspended: bool) -> void:
+	if suspended == _challenge_suspended:
+		return
+	_challenge_suspended = suspended
+	if suspended:
+		_player.stop_navigation()
+		var scene := get_tree().current_scene
+		if scene != null:
+			for path in ["GymEnvironment", "MufasaGym", "player", "SquatTest"]:
+				var node := scene.get_node_or_null(path)
+				if node != null:
+					_suspend_challenge_node(node)
+		_challenge_rendering_was_enabled = RenderingServer.is_render_loop_enabled()
+		RenderingServer.set_render_loop_enabled(false)
+	else:
+		for node in _challenge_process_modes:
+			if is_instance_valid(node):
+				node.process_mode = _challenge_process_modes[node]
+		_challenge_process_modes.clear()
+		RenderingServer.set_render_loop_enabled(_challenge_rendering_was_enabled)
+
+func _suspend_challenge_node(node: Node) -> void:
+	_challenge_process_modes[node] = node.process_mode
+	node.process_mode = Node.PROCESS_MODE_DISABLED
+	for child in node.get_children():
+		_suspend_challenge_node(child)
+
 func _disconnect_flow() -> void:
+	_set_challenge_suspended(false)
 	if _player != null:
 		_player.stop_navigation()
 	state["connected"] = false
