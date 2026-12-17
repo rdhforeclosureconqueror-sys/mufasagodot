@@ -59,6 +59,7 @@ func _ready() -> void:
 
 	local_player = current_scene.get_node_or_null("player") as GymPlayerController
 	if local_player != null:
+		client.bootstrap_accepted.connect(_place_elevator_arrival)
 		locomotion_animator = LocomotionAnimatorScript.new()
 		locomotion_animator.name = "PocketPTLocomotionAnimator"
 		add_child(locomotion_animator)
@@ -94,6 +95,16 @@ func _ready() -> void:
 
 func practice_runtime_gate_for_test(connection: Dictionary, avatar: Dictionary, web_runtime: bool = true) -> bool:
 	return _practice_runtime_gate(connection, avatar, web_runtime)
+
+# The capsule is 1.5 m tall and the floor is at y=0. Stay clear of
+# the recessed cabin trigger (z=7.1 to 7.9) before the first lobby update.
+const ELEVATOR_ARRIVAL := Vector3(-1.8, 0.76, 5.25)
+
+func _place_elevator_arrival(payload: Dictionary) -> void:
+	if payload.get("arrival") == "elevator" and is_instance_valid(local_player):
+		local_player.stop_navigation()
+		local_player.velocity = Vector3.ZERO
+		local_player.global_position = ELEVATOR_ARRIVAL
 
 func _initialize_optional_multiplayer() -> void:
 	if _optional_multiplayer_started:
