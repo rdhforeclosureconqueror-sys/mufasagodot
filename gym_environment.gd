@@ -711,11 +711,44 @@ var _rdh_elevator_left: MeshInstance3D
 var _rdh_elevator_right: MeshInstance3D
 var _rdh_elevator_panel: CenterContainer
 var _rdh_elevator_inside := false
+var _world_elevator_callback: JavaScriptObject
+
+# The browser shell owns the authenticated room directory. Keep the local
+# training selector for older shells and for the existing rugby destinations.
+func _bind_world_elevator() -> void:
+	_world_elevator_callback = JavaScriptBridge.create_callback(_show_training)
+	var browser := JavaScriptBridge.get_interface("window")
+	browser.mileleShowTraining = _world_elevator_callback
+	JavaScriptBridge.eval("""
+		window.addEventListener("message", e => {
+			if (e.source === window.parent && e.origin === location.origin &&
+				e.data?.type === "POCKETPT_GODOT_BRIDGE" && e.data.protocolVersion === 1 &&
+				e.data.event === "ELEVATOR_TRAINING") window.mileleShowTraining();
+		});
+	""")
+
+func _show_training(_args: Array) -> void:
+	if _rdh_elevator_inside and not _community_lounge and not _rdh_elevator_departing:
+		_rdh_elevator_panel.show()
+
+func _notify_world_elevator(inside: bool) -> bool:
+	var event := "ELEVATOR_OPEN" if inside else "ELEVATOR_CLOSE"
+	return JavaScriptBridge.eval("""
+		(() => {
+			try {
+				if (parent === window || parent.mileleElevatorVersion !== 1) return false;
+				parent.postMessage({type:"POCKETPT_GODOT_BRIDGE", protocolVersion:1, event:"%s"}, location.origin);
+				return true;
+			} catch (_) { return false; }
+		})()
+	""" % event) == true
+
 var _rdh_elevator_departing := false
 
 func _build_rdh_elevator() -> void:
 	if not OS.has_feature("web"):
 		return
+	_bind_world_elevator()
 	var cabin := Node3D.new()
 	cabin.name = "RDHElevator"
 	cabin.position = Vector3(-1.8, 0, 7.45)
@@ -822,11 +855,13 @@ func _rdh_card_style(fill: Color, border: Color, radius: int, margin: int) -> St
 func _rdh_elevator_enter(body: Node3D) -> void:
 	if body is GymPlayerController and not _rdh_elevator_departing:
 		_rdh_elevator_inside = true
-		_rdh_elevator_panel.show()
+		if not _notify_world_elevator(true):
+			_rdh_elevator_panel.show()
 
 func _rdh_elevator_exit(body: Node3D) -> void:
 	if body is GymPlayerController:
 		_rdh_elevator_inside = false
+		_notify_world_elevator(false)
 		_rdh_elevator_panel.hide()
 
 func _rdh_elevator_select(destination_id: String) -> void:
