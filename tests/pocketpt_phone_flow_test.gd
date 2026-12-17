@@ -39,8 +39,8 @@ func _run() -> void:
 	_expect(flow.state["incoming_sequence"] == 1, "incoming request sequence stored")
 	_expect(flow.state["outgoing_sequence"] == 1, "capability response uses independent outgoing sequence")
 	_expect(outbound.size() == 1 and outbound[0].get("event") == "ARENA_FLOW_CAPABILITIES", "capability response is prepared for the parent")
-	_expect(outbound[0].get("capabilities") == {"contextLock": true, "touchNavigation": true, "vectorNavigation": true, "matApproach": false, "pushUpTransition": false}, "prepared capabilities are truthful")
-	_expect(flow.capabilities() == {"contextLock": true, "touchNavigation": true, "vectorNavigation": true, "matApproach": false, "pushUpTransition": false}, "truthful capabilities before navigation synchronization")
+	_expect(outbound[0].get("capabilities") == {"contextLock": true, "challengeResourceIsolation": true, "touchNavigation": true, "vectorNavigation": true, "matApproach": false, "pushUpTransition": false}, "prepared capabilities are truthful")
+	_expect(flow.capabilities() == {"contextLock": true, "challengeResourceIsolation": true, "touchNavigation": true, "vectorNavigation": true, "matApproach": false, "pushUpTransition": false}, "truthful capabilities before navigation synchronization")
 	_expect(not flow.ingest_message_for_test(request), "duplicate request does not reset channel")
 	var diagnostic_request := {"type": "POCKETPT_GODOT_BRIDGE", "protocolVersion": 1, "event": "DIAGNOSTICS_REQUEST", "diagnosticVersion": 1, "requestId": "diagnostic-test"}
 	_expect(flow.ingest_message_for_test(diagnostic_request), "diagnostic reporter request accepted")

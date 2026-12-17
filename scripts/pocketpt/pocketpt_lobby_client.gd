@@ -341,8 +341,9 @@ func _on_bootstrap_accepted(payload: Dictionary) -> void:
 	_last_state_attempt_seq = 0
 	_expected_room = ROOM_ID
 	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
-		if str(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('room') || ''")) == "community":
-			_expected_room = "community"
+		var requested_room := str(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('room') || ''"))
+		if requested_room in ["community", "rugby_den"]:
+			_expected_room = requested_room
 	multiplayer_state["roomId"] = _expected_room
 	var member = payload.get("member")
 	if not member is Dictionary or str(member.get("id", "")).strip_edges().is_empty():
@@ -413,7 +414,8 @@ func _start_browser_lobby(is_reconnect: bool) -> void:
 			return;
 		}
 		const config = parsed.data;
-		const expectedRoom = new URLSearchParams(window.location.search).get("room") === "community" ? "community" : "lions_den";
+		const requestedRoom = new URLSearchParams(window.location.search).get("room");
+		const expectedRoom = ["community", "rugby_den"].includes(requestedRoom) ? requestedRoom : "lions_den";
 		if (config.roomId !== expectedRoom) {
 			send({kind: "config_error", status: 0, errorCode: "LOBBY_ROOM_MISMATCH"});
 			return;

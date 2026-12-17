@@ -11,6 +11,7 @@ var phase_label: Label
 var mirror_viewport: SubViewport
 
 var _community_lounge := false
+var _rugby_den := false
 var _perf_label: Label
 var _perf_elapsed := 0.0
 var _perf_frames := 0
@@ -42,7 +43,7 @@ func _performance_room() -> String:
 	if _community_lounge:
 		return "Community"
 	if not _rdh_suspended:
-		return "RDH"
+		return "Rugby Den" if _rugby_den else "RDH"
 	if is_instance_valid(_rugby_arena) and _rugby_arena.visible:
 		return "Rugby HQ"
 	return "Underwater"
@@ -79,13 +80,17 @@ func _sample_performance(delta: float) -> void:
 
 func _ready() -> void:
 	if OS.has_feature("web"):
-		_community_lounge = str(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('room') || ''")) == "community"
+		var requested_room := str(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('room') || ''"))
+		_community_lounge = requested_room == "community"
+		_rugby_den = requested_room == "rugby_den"
 	_build_environment()
 	_setup_performance_monitor()
 	if _community_lounge:
 		_build_community_art.call_deferred()
 		_build_rdh_elevator()
 		return
+	if _rugby_den:
+		_build_rugby_den_identity.call_deferred()
 	_load_rdh_gallery.call_deferred()
 	_build_rdh_rugby_portal()
 	_build_rdh_elevator()
@@ -865,3 +870,14 @@ func _build_community_art() -> void:
 		picture.position = positions[i]
 		picture.rotation_degrees.y = rotations[i]
 		add_child(picture)
+
+func _build_rugby_den_identity() -> void:
+	var sign := Label3D.new()
+	sign.name = "RugbyDenIdentity"
+	sign.text = "MILELE FIT • RUGBY DEN"
+	sign.font_size = 96
+	sign.pixel_size = 0.008
+	sign.modulate = Color(0.95, 0.78, 0.25)
+	sign.outline_size = 12
+	sign.position = Vector3(0, 4.7, -6.65)
+	add_child(sign)
