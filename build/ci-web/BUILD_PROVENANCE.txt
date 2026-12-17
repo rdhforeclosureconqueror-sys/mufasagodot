@@ -1,0 +1,10 @@
+godot_source_commit=3db49d7fcc22d652c7457ae9a13db54844bf2088
+godot_version=4.5.1
+preset=Web
+generated_at=2026-12-17T18:50:41Z
+
+20539dfcce73dce210346836c1be3f2f8d828d68f67f48bfae7f8e2ff3cf7538  build/ci-web/index.html
+8a7c7d57f7da69bb71da9de302480b87e4c7ecb467ce643665b4a288683cd18f  build/ci-web/index.js
+e99fb57a6aaa99a90f15e1a7df3436c30014428936b96f24ebcdcb40eeaf5207  build/ci-web/index.pck
+6498359ba889796a0d95a2f71113ac184badc0f2d84cf28f4103c7e399d2d547  build/ci-web/index.wasm
+74c08fce60d13f472e4762b2e5cec7fd1aa2e2878cda0345df11da9f959b4e51  build/ci-web/index.png
